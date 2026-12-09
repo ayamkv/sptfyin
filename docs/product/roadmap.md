@@ -82,7 +82,7 @@ sptfy.in will transition from a completely free service to a **freemium model** 
 - **Annual - Early Supporter**: $10 USD/year (83% savings, ~$0.83/month) - Limited time offer
 - **Annual - Regular**: $15 USD/year (75% savings, ~$1.25/month)
 
-> **Note:** Early Supporter pricing is available for the first 100 Pro subscribers or until public launch, whichever comes first.
+> **Note:** Early Supporter pricing is available for the first 100 paid Polar subscribers or until public launch, whichever comes first. Manual Pro grants do not count toward this limit. Early Supporter subscribers keep the $10/year price while their subscription stays active; canceling loses the grandfathered price.
 
 **Positioning**: Power users, professionals, marketers
 
@@ -137,7 +137,7 @@ sptfy.in will transition from a completely free service to a **freemium model** 
 // New fields to add to users collection
 {
   "plan_tier": "enum(guest, free, pro)",  // default: free (for oauth users)
-  "subscription_status": "enum(active, cancelled, past_due, unpaid)",
+  "subscription_status": "enum(active, canceled, past_due, unpaid, revoked)",
   "subscription_start": "datetime",
   "subscription_end": "datetime",
   "polar_subscription_id": "string",
@@ -176,8 +176,13 @@ sptfy.in will transition from a completely free service to a **freemium model** 
    - `checkout.created`
    - `subscription.active`
    - `subscription.updated` (upgrades/downgrades)
+   - `subscription.past_due`
    - `subscription.canceled`
    - `subscription.revoked`
+
+Past due subscriptions keep Pro access during Polar's payment retry window. Canceled subscriptions keep Pro access until `subscription_end`, then recompute to Free unless the account also has an active Manual Grant. If Polar marks the subscription unpaid or revoked, subscription-backed Pro access is removed unless the account also has an active Manual Grant. A revoked subscription, including fraud or chargeback revocation, does not override an active Manual Grant; admins must explicitly remove the Manual Grant when they want Pro removed too. Polar checkout and subscription activation must not clear Manual Grant fields; Manual Grants remain active until an admin explicitly removes or expires them.
+
+Manual Grant fields on the user record store current effective state for fast entitlement checks. Manual Grant history lives in a generic append-only admin/support audit collection, not a separate Manual Grant state collection. Every grant, expiry change, deactivation, or removal must create an audit entry with `action_type` values such as `manual_grant.created`, `manual_grant.expiry_changed`, `manual_grant.deactivated`, and `manual_grant.removed`, plus actor, reason, timestamp, target user, previous values, and new values. Audit entries must not be edited or deleted; corrections are recorded as new audit entries.
 
 **Subscription Flow:**
 
@@ -277,7 +282,8 @@ GET    /api/v1/analytics/:id  # Get analytics for link
 
 **$10/year - Early Supporter:**
 
-- Limited offer for first 100 subscribers or pre-launch users
+- Limited offer for the first 100 paid Polar subscribers or until public launch, whichever comes first
+- $10/year remains locked while the Early Supporter subscription stays active
 - Creates urgency and rewards early adopters
 - 83% discount feels like an exclusive deal
 - Builds initial user base and social proof
@@ -355,7 +361,7 @@ GET    /api/v1/analytics/:id  # Get analytics for link
 2. **Users angry about free tier restrictions**
    - Solution: Grandfather existing links, only apply to new
    - Clear communication 30 days before changes
-   - Offer "early adopter" discount for first 100 Pro users
+   - Offer "early adopter" discount for the first 100 paid Polar subscribers
 
 3. **Payment processing issues**
    - Solution: Polar.sh has responsive support and modern infrastructure

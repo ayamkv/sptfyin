@@ -5,6 +5,10 @@ node_modules
 .vercel
 /.svelte-kit
 /build
+/coverage
+
+# AI worktrees
+.claude/
 
 # OS
 .DS_Store

@@ -10,3 +10,7 @@ pocketbase/pb_data/
 # Beads issue tracker
 .beads/
 
+# Generated / tool directories
+coverage/
+.claude/
+
