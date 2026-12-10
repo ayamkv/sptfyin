@@ -157,9 +157,6 @@
 <Toaster duration={4000} position="top-center" />
 <MaintenanceToast />
 
-<!-- Global background noise overlay (z-index behind content) -->
-<!-- <BackgroundNoise baseFrequency={0.8} numOctaves={2} scale={1} /> -->
-
 <Tooltip.Provider>
 	<div
 		class="scrollbar-gutter-stable fixed inset-0 flex

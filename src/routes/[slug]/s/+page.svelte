@@ -1,36 +1,25 @@
 <script>
 	// legacy run not needed with runes; use $effect when needed
 
-	import * as Avatar from '$lib/components/ui/avatar/index.js';
-	import { goto } from '$app/navigation';
 	import { localizeDate2 } from '$lib/utils.js';
 	import { downloadQrImage, generateQrDataUrl } from '$lib/qr';
 	import { page } from '$app/stores';
-	import { Turnstile } from 'svelte-turnstile';
-	import { fly, slide, fade, scale } from 'svelte/transition';
+	import { slide, fade } from 'svelte/transition';
 	import { toast } from 'svelte-sonner';
 	import { expoOut } from 'svelte/easing';
 	import { scaleWithEase } from '$lib/animations/customSpring';
 	import * as Table from '$lib/components/ui/table/index.js';
-	import * as Pagination from '$lib/components/ui/pagination';
 	import * as Card from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { onMount } from 'svelte';
-	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import * as Drawer from '$lib/components/ui/drawer/index.js';
 
 	import { Switch } from '$lib/components/ui/switch';
-	import { Input } from '$lib/components/ui/input';
-	import * as Select from '$lib/components/ui/select/index.js';
 	import { Label } from '$lib/components/ui/label';
 	import * as Dialog from '$lib/components/ui/dialog';
-	import { Separator } from '$lib/components/ui/separator';
-	import * as Accordion from '$lib/components/ui/accordion';
 	import 'iconify-icon';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
-	import { strings } from '$lib/localization/languages/en.json';
-	import { get } from 'svelte/store';
 	import { toastGroups } from '$lib/debug';
 	import { UAParser } from 'ua-parser-js';
 

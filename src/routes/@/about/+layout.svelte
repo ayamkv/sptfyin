@@ -1,5 +1,4 @@
 <script>
-	import { stopPropagation } from 'svelte/legacy';
 	import 'iconify-icon';
 	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
@@ -39,7 +38,7 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="fixed left-0 top-0 h-full w-72 border-r bg-background p-6 md:left-28"
-			onclick={stopPropagation((e) => e)}
+			onclick={(e) => e.stopPropagation()}
 		>
 			<button
 				class="absolute right-4 top-4 flex items-center justify-center rounded-lg bg-secondary p-2 text-foreground"

@@ -14,19 +14,6 @@ export function createBatch() {
 	return pb.createBatch();
 }
 
-export async function validateToken(token) {
-	const response = await fetch('/api/verify-turnstile', {
-		method: 'POST',
-		headers: {
-			'content-type': 'application/json'
-		},
-		body: JSON.stringify({ token })
-	});
-
-	const data = await response.json();
-	return data;
-}
-
 // DO NOT DELETE ANY OF THIS
 export async function updateRecord(collection, id, data) {
 	try {

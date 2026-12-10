@@ -124,9 +124,8 @@ export async function POST({ request }) {
 	}
 
 	// Validate URL format
-	let parsedUrl;
 	try {
-		parsedUrl = new URL(url);
+		new URL(url);
 	} catch {
 		throw error(400, 'Invalid URL format');
 	}
