@@ -151,36 +151,27 @@ export function localizeDate2(date) {
 // }
 
 export function findUrl(str) {
-	console.log('Original input:', str);
+	if (!str || typeof str !== 'string') return null;
 
-	// remove parentheses format if present
-	str = str.replace(/\s*\([^)]*\)/g, '').trim();
+	// Remove parenthesized labels if present (e.g. share wrappers)
+	const normalized = str.replace(/\s*\([^)]*\)/g, '').trim();
 
-	// handle concatenated URLs (urlurl case)
-	str = str.replace(/(https:\/\/[a-z]+\.spotify\.com\/[^?]+)\1/g, '$1');
-
-	// First, check for spotify.link or spotify.app.link URLs (mobile share links)
-	const shortLinkRegex = /(https?:\/\/(?:spotify\.link|spotify\.app\.link)\/[^\s]+)/i;
-	const shortMatch = str.match(shortLinkRegex);
-
+	// Match spotify.link or spotify.app.link short URLs, stopping before whitespace or a second concatenated URL
+	const shortLinkRegex =
+		/(https?:\/\/(?:spotify\.link|spotify\.app\.link)\/[^\s)]+?)(?=\s|https?:\/\/|$)/i;
+	const shortMatch = normalized.match(shortLinkRegex);
 	if (shortMatch) {
-		let cleanedStr = shortMatch[1].trim();
-		console.log('Found spotify.link URL (needs expansion):', cleanedStr);
-		return cleanedStr;
+		return shortMatch[1].replace(/[.,;!?]+$/, '').trim();
 	}
 
-	// extract the first complete Spotify URL
+	// Match complete Spotify URLs (including optional /intl-xx/ locale prefix), stopping before whitespace or a second concatenated URL
 	const spotifyUrlRegex =
-		/(https:\/\/[a-z]+\.spotify\.com\/(?:playlist|artist|album|track|episode|show|user|listeningstats)\/[^\s]+?)(?:\s+https:\/\/|$)/;
-	const match = str.match(spotifyUrlRegex);
-
+		/(https?:\/\/[a-z]+\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:playlist|artist|album|track|episode|show|user|listeningstats)\/[^\s)]+?)(?=\s|https?:\/\/|$)/i;
+	const match = normalized.match(spotifyUrlRegex);
 	if (match) {
-		let cleanedStr = match[1].trim();
-		console.log('Final cleaned URL:', cleanedStr);
-		return cleanedStr;
+		return match[1].replace(/[.,;!?]+$/, '').trim();
 	}
 
-	console.log('No URL match found');
 	return null;
 }
 
