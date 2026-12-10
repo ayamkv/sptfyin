@@ -1,16 +1,15 @@
 <script>
-	import { preventDefault } from 'svelte/legacy';
 	import { resolve } from '$app/paths';
-	import { Turnstile } from 'svelte-turnstile';
 
 	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
-	import * as Select from '$lib/components/ui/select/index.js';
 	import HomeSubmitButton from '$lib/components/home/home-submit-button.svelte';
+	import HomeTurnstile from '$lib/components/home/home-turnstile.svelte';
+	import HomeCustomizeControls from '$lib/components/home/home-customize-controls.svelte';
+	import HomeLinkTabs from '$lib/components/home/home-link-tabs.svelte';
 	import QrDrawer from '$lib/components/home/qr-drawer.svelte';
 	import BannerDonoShader from '$lib/components/home/banner-dono-shader.svelte';
-	import { localizeDate, formatNumber } from '$lib/utils';
+	import { formatNumber } from '$lib/utils';
 
 	let {
 		totalLinkCreated,
@@ -42,6 +41,7 @@
 		slugAvailable,
 		strings,
 		visible = $bindable(),
+		turnstileActive = false,
 		turnstileKey,
 		loading,
 		buttonDisabled,
@@ -58,7 +58,7 @@
 		pendingDeleteLink = null,
 		deleteTurnstileVisible = false,
 		deleteTurnstileReset = $bindable(),
-		deleteTurnstileStatus = 'pending',
+		deleteTurnstileStatus = $bindable('pending'),
 		handleDeleteTurnstileCallback,
 		resetDeleteTurnstile,
 		appVersion = '0.1.0',
@@ -68,69 +68,15 @@
 		handleLatestUpdateClick = () => {}
 	} = $props();
 
-	const tabs = [
-		{ id: 'mylinks', label: 'my links' },
-		{ id: 'recent', label: 'recents' },
-
-		{ id: 'top', label: 'top links' }
-	];
-
 	let linkCount = $derived(totalLinkCreated ? formatNumber(totalLinkCreated) : '65.7k');
 	let clickCount = $derived(totalClicks ? formatNumber(totalClicks) : '1.2m');
 	let versionText = $derived(`v${String(appVersion).replace(/^v/, '')}`);
 
-	let tabContent = $derived({
-		loading:
-			activeTab === 'recent'
-				? recentLoading
-				: activeTab === 'mylinks'
-					? ownedLinksLoading
-					: topLoading,
-		empty:
-			activeTab === 'recent'
-				? records.length === 0
-				: activeTab === 'mylinks'
-					? ownedLinks.length === 0
-					: topRecords.length === 0,
-		items:
-			activeTab === 'recent'
-				? records.slice(0, 4)
-				: activeTab === 'mylinks'
-					? ownedLinks
-					: topRecords.slice(0, 4),
-		emptyMsg:
-			activeTab === 'recent'
-				? 'no links yet'
-				: activeTab === 'mylinks'
-					? 'no links saved on this device'
-					: 'no top links yet',
-		loadingMsg:
-			activeTab === 'recent'
-				? 'loading...'
-				: activeTab === 'mylinks'
-					? 'checking links saved on this device...'
-					: 'loading...',
-		getId: activeTab === 'mylinks' ? (item) => item.id : (item) => item.id_url,
-		viewAllHref:
-			activeTab === 'recent' ? '/@/recent' : activeTab === 'mylinks' ? '/@/dash/links' : '/@/top'
-	});
-
-	function toggleCustomize() {
-		customizeExpanded = !customizeExpanded;
+	function onFormSubmit(event) {
+		event.preventDefault();
+		handleSubmit(event);
 	}
 </script>
-
-{#snippet linkItem(item)}
-	<a
-		href={resolve(`/${item.id_url}`)}
-		class="min-w-0 truncate font-normal text-foreground"
-		target="_blank"
-	>
-		<span class="text-rd-muted"
-			>{item.subdomain === 'sptfy.in' ? 'sptfy.in' : `${item.subdomain}.sptfy.in`}/</span
-		><span>{item.id_url}</span>
-	</a>
-{/snippet}
 
 <div class="hidden min-h-[calc(100vh-10rem)] w-full text-foreground md:block">
 	<div
@@ -214,41 +160,21 @@
 		<div
 			class="relative grid min-h-0 grid-cols-[minmax(0,0.9fr)_minmax(22rem,1.1fr)] items-stretch gap-4"
 		>
-			{#if visible}
+			{#if turnstileActive && visible}
 				<div class="absolute left-4 top-[4rem] z-30 w-[calc(45%-1rem)] max-w-[20rem]">
-					<Turnstile
+					<HomeTurnstile
 						siteKey={turnstileKey}
-						theme="dark"
-						appearance="interaction-only"
-						retry="auto"
 						bind:reset
-						on:callback={(event) => {
-							turnstileResponse = event.detail.token;
-							turnstileStatus = 'verified';
-							const verifiedToken = event.detail.token;
-							setTimeout(() => {
-								if (turnstileStatus === 'verified' && turnstileResponse === verifiedToken) {
-									visible = false;
-								}
-							}, 950);
-						}}
-						on:error={() => {
-							turnstileStatus = 'error';
-						}}
-						on:expired={() => {
-							turnstileStatus = 'expired';
-							turnstileResponse = undefined;
-						}}
-						on:timeout={() => {
-							turnstileStatus = 'error';
-						}}
+						bind:turnstileResponse
+						bind:turnstileStatus
+						bind:visible
 					/>
 				</div>
 			{/if}
 			<section
 				class="rd-squircle rd-shadow-panel relative overflow-hidden rounded-2xl border border-border bg-card px-4 pb-8 pt-4"
 			>
-				<form onsubmit={preventDefault(handleSubmit)} class="grid gap-3">
+				<form onsubmit={onFormSubmit} class="grid gap-3">
 					<Label for="url-desktop-redesign" class="pl-1 text-xs font-normal text-foreground"
 						>paste your long ass URL here</Label
 					>
@@ -277,104 +203,24 @@
 						</button>
 					</div>
 
-					<div
-						role="button"
-						tabindex="0"
-						onkeydown={(e) => e.key === 'Enter' && toggleCustomize()}
-						class="relative flex h-9 w-full items-center justify-between rounded-xl text-left text-xs text-foreground"
-					>
-						{#if !customizeExpanded}
-							<button
-								type="button"
-								onclick={() => (customizeExpanded = true)}
-								class="absolute inset-0 z-10 cursor-pointer"
-								aria-label="Expand customize options"
-							></button>
-						{/if}
-						<div class="relative flex h-full w-full items-center overflow-hidden">
-							<div
-								class="absolute inset-0 flex items-center transition-all duration-300 ease-out {customizeExpanded
-									? 'pointer-events-none -translate-x-full opacity-0'
-									: 'translate-x-0 opacity-100'}"
-							>
-								<span>customize</span>
-								<span class="ml-1 text-rd-muted">(optional)</span>
-							</div>
-							<div
-								class="absolute inset-0 flex items-center gap-2 transition-all duration-300 ease-out {customizeExpanded
-									? 'translate-x-0 opacity-100'
-									: 'pointer-events-none translate-x-full opacity-0'}"
-							>
-								<Select.Root type="single" name="desktopDomainSelect" bind:value={selected}>
-									<Select.Trigger
-										class="h-9 w-[10rem] rounded-xl border-secondary/20 bg-rd-chip text-xs"
-									>
-										{selectedLabel || 'sptfy.in'}
-									</Select.Trigger>
-									<Select.Portal>
-										<Select.Content>
-											<Select.Group>
-												<Select.Label>select domain:</Select.Label>
-												{#each domainList as domain (domain.value)}
-													<Select.Item
-														value={domain.value}
-														label="{domain.label}/"
-														disabled={domain.disabled}>{domain.label}</Select.Item
-													>
-												{/each}
-											</Select.Group>
-										</Select.Content>
-									</Select.Portal>
-								</Select.Root>
-								<Input
-									minlength="4"
-									maxlength="80"
-									type="text"
-									id="short-id-desktop-redesign"
-									placeholder={shortIdDisplay}
-									bind:value={customShortId}
-									oninput={(e) => updateCustomShortId(e.currentTarget.value)}
-									class={[
-										'h-9 flex-1 rounded-xl border-secondary/20 bg-rd-chip text-xs text-foreground placeholder:text-rd-muted',
-										slugInputClass
-									]}
-								/>
-							</div>
-						</div>
-						<button
-							type="button"
-							onclick={toggleCustomize}
-							class="z-20 ml-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors"
-							aria-label={customizeExpanded
-								? 'Collapse customize options'
-								: 'Expand customize options'}
-						>
-							<iconify-icon
-								icon="lucide:chevron-down"
-								class="h-4 w-4 text-foreground transition-transform duration-300 {customizeExpanded
-									? 'rotate-180'
-									: ''}"
-							></iconify-icon>
-						</button>
-					</div>
-
-					{#if customizeExpanded && isCustomSlugProvided}
-						<p class="h-4 text-xs leading-none">
-							{#if sanitizedCustomShortId.length < 4}
-								<span class="text-error">{strings.SlugMinChars}</span>
-							{:else if reservedSlug}
-								<span class="text-error">{strings.SlugReserved}</span>
-							{:else if slugChecking}
-								<span class="text-warning">{strings.SlugChecking}</span>
-							{:else if slugCheckError}
-								<span class="text-warning">{strings.SlugCheckFailed}</span>
-							{:else if slugAvailable === true}
-								<span class="text-success">{strings.SlugAvailable}</span>
-							{:else if slugAvailable === false}
-								<span class="text-error">{strings.SlugTaken}</span>
-							{/if}
-						</p>
-					{/if}
+					<HomeCustomizeControls
+						variant="desktop"
+						bind:customizeExpanded
+						bind:selected
+						bind:customShortId
+						{domainList}
+						{selectedLabel}
+						{shortIdDisplay}
+						{slugInputClass}
+						{isCustomSlugProvided}
+						{sanitizedCustomShortId}
+						{reservedSlug}
+						{slugChecking}
+						{slugCheckError}
+						{slugAvailable}
+						{strings}
+						{updateCustomShortId}
+					/>
 
 					<HomeSubmitButton
 						{loading}
@@ -393,107 +239,26 @@
 				</p>
 			</section>
 
-			<section class="rd-squircle rd-shadow-panel overflow-hidden rounded-2xl bg-card pb-4">
-				<div class="flex items-center justify-between gap-4 px-4 pt-4">
-					<div class="flex w-fit items-center">
-						{#each tabs as tab, i (tab.id)}
-							<button
-								type="button"
-								onclick={() => (activeTab = tab.id)}
-								class={[
-									'h-9 w-fit cursor-pointer border border-secondary/20 px-4 text-xs font-light leading-none transition-colors',
-									i === 0 && 'rounded-l-2xl border-r-0',
-									i === tabs.length - 1 && 'rounded-r-2xl border-l-0',
-									i === 1 && 'border-l-0 border-r-0',
-									activeTab === tab.id ? 'rd-tab-active' : 'rd-tab-inactive'
-								]}
-							>
-								{tab.label}
-							</button>
-						{/each}
-					</div>
-					<a
-						href={resolve(tabContent.viewAllHref)}
-						class="offset-0 rd-shadow-raised flex h-9 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-5 text-xs font-light leading-none text-secondary-foreground hover:bg-secondary/80"
-					>
-						view all
-					</a>
-				</div>
-
-				<div class="space-y-2 px-4 py-3 font-normal">
-					{#if activeTab === 'mylinks' && deleteTurnstileVisible && pendingDeleteLink}
-						<div
-							class="mb-3 rounded-xl border border-border bg-background/25 p-3 text-xs leading-tight text-rd-muted"
-						>
-							<p class="mb-2">verify to delete {pendingDeleteLink.id_url}</p>
-							<Turnstile
-								siteKey={turnstileKey}
-								theme="dark"
-								appearance="interaction-only"
-								retry="auto"
-								bind:reset={deleteTurnstileReset}
-								on:callback={handleDeleteTurnstileCallback}
-								on:error={() => {
-									deleteTurnstileStatus = 'error';
-								}}
-								on:expired={() => {
-									deleteTurnstileStatus = 'expired';
-								}}
-								on:timeout={() => {
-									deleteTurnstileStatus = 'error';
-								}}
-							/>
-							<div class="mt-2 flex items-center justify-between gap-2">
-								<span
-									>{deleteTurnstileStatus === 'verified'
-										? 'deleting...'
-										: 'waiting for verification...'}</span
-								>
-								<button type="button" class="underline" onclick={resetDeleteTurnstile}
-									>cancel</button
-								>
-							</div>
-						</div>
-					{/if}
-
-					{#if tabContent.loading}
-						<p class="text-sm text-rd-muted">{tabContent.loadingMsg}</p>
-					{:else if tabContent.empty}
-						<p class="text-sm text-rd-muted">{tabContent.emptyMsg}</p>
-					{:else}
-						<div class="space-y-1.5">
-							{#each tabContent.items as item (tabContent.getId(item))}
-								<div
-									class="flex items-center justify-between gap-4 rounded-lg border-b border-muted/80 px-3 py-2 text-sm leading-none"
-								>
-									<div class="min-w-0 flex-1 truncate">{@render linkItem(item)}</div>
-									{#if activeTab === 'mylinks'}
-										<button
-											type="button"
-											class="shrink-0 text-xs text-error underline"
-											onclick={() => requestDeleteOwnedLink(item)}
-											disabled={deletingOwnedLinkId === item.id}
-										>
-											{deletingOwnedLinkId === item.id
-												? 'deleting...'
-												: pendingDeleteLink?.id === item.id
-													? 'verify...'
-													: 'delete'}
-										</button>
-									{:else if activeTab === 'top'}
-										<span class="flex shrink-0 items-center gap-1 text-primary">
-											<iconify-icon icon="lucide:mouse-pointer-click" width="12"></iconify-icon>
-											{formatNumber(item.utm_view)}
-										</span>
-									{:else}
-										<span class="shrink-0 text-rd-muted">{localizeDate(item.created)}</span>
-									{/if}
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			</section>
+			<HomeLinkTabs
+				variant="desktop"
+				{records}
+				{topRecords}
+				{ownedLinks}
+				bind:activeTab
+				{recentLoading}
+				{topLoading}
+				{ownedLinksLoading}
+				{requestDeleteOwnedLink}
+				{deletingOwnedLinkId}
+				{pendingDeleteLink}
+				{deleteTurnstileVisible}
+				deleteTurnstileActive={turnstileActive}
+				bind:deleteTurnstileReset
+				bind:deleteTurnstileStatus
+				{turnstileKey}
+				{handleDeleteTurnstileCallback}
+				{resetDeleteTurnstile}
+			/>
 		</div>
 		<section class="banner-dono mt-12">
 			<a
