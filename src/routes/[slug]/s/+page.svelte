@@ -4,6 +4,7 @@
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import { goto } from '$app/navigation';
 	import { localizeDate2 } from '$lib/utils.js';
+	import { downloadQrImage, generateQrDataUrl } from '$lib/qr';
 	import { page } from '$app/stores';
 	import { Turnstile } from 'svelte-turnstile';
 	import { fly, slide, fade, scale } from 'svelte/transition';
@@ -51,10 +52,7 @@
 	let fullShortURL = $state(true);
 	let qrDrawerOpen = $state(false);
 	let shortIdDisplay = $state('####');
-	let qrUrl = $derived(
-		() =>
-			`https://api.qrserver.com/v1/create-qr-code?size=350x350&margin=20&data=https://sptfy.in/${shortIdDisplay}`
-	);
+	let qrUrl = $derived(generateQrDataUrl(`https://sptfy.in/${shortIdDisplay}`));
 	// --- pagination state for analytics table (client-side over provided analytics array) ---
 	let currentPage = $state(1);
 	let itemsPerPage = 6; // limit to 3 per page to avoid overflow
@@ -362,7 +360,7 @@
 															class="w-[200px] min-w-[50%] rounded-md shadow-md md:w-[350px] md:min-w-[20%]"
 															onload={() => (isQrLoaded = true)}
 															transition:fade={{ duration: 1200 }}
-															src="https://api.qrserver.com/v1/create-qr-code/?size=350x350&margin=20&data=https://sptfy.in/{shortIdDisplay}"
+															src={qrUrl}
 															alt="QR Code"
 															height="350"
 															width="350"
@@ -389,19 +387,7 @@
 																event.preventDefault();
 																async function downloadQRCode() {
 																	try {
-																		toast.loading('Downloading QR code...');
-																		const response = await fetch(qrUrl);
-																		const blob = await response.blob();
-																		const objectUrl = URL.createObjectURL(blob);
-																		const anchor = document.createElement('a');
-																		anchor.href = objectUrl;
-																		anchor.setAttribute(
-																			'download',
-																			`sptfyin_qr_${shortIdDisplay}.png`
-																		);
-																		anchor.click();
-																		anchor.remove();
-																		URL.revokeObjectURL(objectUrl);
+																		await downloadQrImage(qrUrl, `sptfyin_qr_${shortIdDisplay}`);
 																		toast.success('Download successful! 🥳', {
 																			description: 'The QR code has been saved to your device.'
 																		});

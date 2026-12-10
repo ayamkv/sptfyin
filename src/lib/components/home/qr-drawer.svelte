@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Drawer from '$lib/components/ui/drawer/index.js';
+	import { downloadQrImage } from '$lib/qr';
 
 	let {
 		qrUrl,
@@ -19,19 +20,11 @@
 
 	let qrDrawerOpen = $state(false);
 	let isQrLoaded = $state(false);
+	let qrReady = $derived(isQrLoaded || Boolean(qrUrl?.startsWith('data:')));
 
 	async function downloadQRCode() {
 		try {
-			toast.loading('Downloading QR code...');
-			const response = await fetch(qrUrl);
-			const blob = await response.blob();
-			const objectUrl = URL.createObjectURL(blob);
-			const anchor = document.createElement('a');
-			anchor.href = objectUrl;
-			anchor.setAttribute('download', `sptfyin_qr_${shortIdDisplay}.png`);
-			anchor.click();
-			anchor.remove();
-			URL.revokeObjectURL(objectUrl);
+			await downloadQrImage(qrUrl, `sptfyin_qr_${shortIdDisplay}`);
 			toast.success('Download successful! 🥳', {
 				description: 'The QR code has been saved to your device.'
 			});
@@ -62,7 +55,7 @@
 							height="350"
 							width="350"
 						/>
-						{#if !isQrLoaded}
+						{#if !qrReady}
 							<Skeleton class={skeletonClass} />
 						{/if}
 					</div>
@@ -71,7 +64,7 @@
 		</Drawer.Header>
 		<Drawer.Footer>
 			<div class={footerClass}>
-				{#if isQrLoaded}
+				{#if qrReady}
 					<Button
 						variant="default"
 						onclick={(event) => {
