@@ -21,7 +21,7 @@
 	let { data, children } = $props();
 	let user = $derived(data?.user || null);
 
-	let isCollapsed = true;
+	const isCollapsed = true;
 	let currentPath = $derived($page.url.pathname);
 	let isActive = $derived.by(() => (routeLabel) => {
 		if (routeLabel === '/@/about/general' && currentPath.includes('/@/about/')) {
@@ -171,7 +171,7 @@
 	>
 		<div
 			data-collapsed={isCollapsed}
-			class="group fixed bottom-[7px] left-1/2 z-50 flex h-[86px] w-[calc(100%-33px)] max-w-[369px] -translate-x-1/2 flex-col bg-transparent data-[collapsed=true]:py-0 sm:rounded-none md:static md:bottom-auto md:left-auto md:h-auto md:min-h-screen md:w-24 md:max-w-none md:translate-x-0 md:bg-card md:shadow-none"
+			class="group fixed bottom-[7px] left-1/2 z-50 flex h-[86px] w-[calc(100%-33px)] max-w-[369px] -translate-x-1/2 flex-col bg-transparent data-[collapsed=true]:py-0 sm:rounded-none md:static md:bottom-auto md:left-auto md:h-auto md:min-h-dvh md:w-24 md:max-w-none md:translate-x-0 md:bg-card md:shadow-none"
 		>
 			<!-- Logo (desktop only) -->
 			<a
@@ -222,18 +222,16 @@
 										<route.icon class="size-8" aria-hidden="true" />
 									{/if}
 									<span
-										class="{isActive(route.label)
-											? 'inline-block'
-											: 'sr-only'} text-xs leading-4 no-underline md:inline-block"
-										>{route.title}</span
+										class="inline-block text-[10px] leading-tight no-underline md:text-xs md:leading-4 {isActive(
+											route.label
+										)
+											? 'text-foreground'
+											: 'text-foreground/75'}">{route.title}</span
 									>
 								</Button>
 							{/snippet}
 						</Tooltip.Trigger>
-						<Tooltip.Content side="top" class="flex items-center gap-4">
-							{route.title}
-						</Tooltip.Content>
-						<Tooltip.Content side="right" class="flex items-center gap-4">
+						<Tooltip.Content side="right" class="hidden items-center gap-4 md:flex">
 							{route.title}
 							{#if route.label}
 								<span class="ml-auto text-muted-foreground">
@@ -246,7 +244,7 @@
 			</nav>
 		</div>
 		<main
-			class="h-screen max-w-full flex-1 overflow-y-auto overflow-x-hidden bg-card/95 selection:bg-primary selection:text-background sm:overflow-y-hidden md:py-4 md:pl-0 md:pr-4"
+			class="h-dvh max-w-full flex-1 overflow-y-auto overflow-x-hidden bg-card/95 selection:bg-primary selection:text-background sm:overflow-y-hidden md:py-4 md:pl-0 md:pr-4"
 		>
 			{@render children?.()}
 		</main>

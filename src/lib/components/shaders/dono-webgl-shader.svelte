@@ -804,8 +804,113 @@
 		if (errors.length) throw new Error(errors.map(formatWgslMessage).join('\n'));
 	}
 
-	function startWebgpuRenderer() {
+	function createRenderLoop(targetCanvas, drawFrame, onResume) {
 		let frame = 0;
+		let stopped = false;
+		let tabVisible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+		let intersecting = true;
+		let reducedMotion =
+			typeof window !== 'undefined' &&
+			typeof window.matchMedia === 'function' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		let renderedStatic = false;
+
+		function cancelLoop() {
+			if (frame) {
+				cancelAnimationFrame(frame);
+				frame = 0;
+			}
+		}
+
+		function step(now) {
+			frame = 0;
+			if (stopped || !tabVisible || !intersecting) return;
+
+			drawFrame(now, reducedMotion);
+
+			if (reducedMotion) {
+				renderedStatic = true;
+				return;
+			}
+
+			frame = requestAnimationFrame(step);
+		}
+
+		function syncState(forceStaticRedraw = false) {
+			if (stopped) return;
+			if (!tabVisible || !intersecting) {
+				cancelLoop();
+				return;
+			}
+
+			if (reducedMotion) {
+				cancelLoop();
+				if (!renderedStatic || forceStaticRedraw) {
+					frame = requestAnimationFrame(step);
+				}
+				return;
+			}
+
+			if (!frame) {
+				onResume?.();
+				frame = requestAnimationFrame(step);
+			}
+		}
+
+		function onVisibilityChange() {
+			tabVisible = document.visibilityState !== 'hidden';
+			syncState();
+		}
+
+		const motionQuery =
+			typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+				? window.matchMedia('(prefers-reduced-motion: reduce)')
+				: null;
+
+		function onMotionChange(event) {
+			reducedMotion = event.matches;
+			renderedStatic = false;
+			syncState(true);
+		}
+
+		let intersectionObserver;
+		if (typeof IntersectionObserver !== 'undefined' && targetCanvas) {
+			intersectionObserver = new IntersectionObserver(
+				(entries) => {
+					const entry = entries[0];
+					intersecting = entry ? entry.isIntersecting : true;
+					syncState();
+				},
+				{ threshold: 0 }
+			);
+			intersectionObserver.observe(targetCanvas);
+		}
+
+		document.addEventListener('visibilitychange', onVisibilityChange);
+		motionQuery?.addEventListener?.('change', onMotionChange);
+
+		return {
+			start() {
+				syncState(true);
+			},
+			redrawIfStatic() {
+				if (reducedMotion) {
+					renderedStatic = false;
+					syncState(true);
+				}
+			},
+			destroy() {
+				stopped = true;
+				cancelLoop();
+				intersectionObserver?.disconnect();
+				document.removeEventListener('visibilitychange', onVisibilityChange);
+				motionQuery?.removeEventListener?.('change', onMotionChange);
+			}
+		};
+	}
+
+	function startWebgpuRenderer() {
+		let renderLoop;
 		let resizeObserver;
 		let lastTime = performance.now();
 		let lastStatsTime = lastTime;
@@ -823,7 +928,7 @@
 			try {
 				if (!navigator.gpu) throw new Error('WebGPU unavailable');
 
-				const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+				const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'low-power' });
 				if (!adapter) throw new Error('WebGPU adapter unavailable');
 
 				device = await adapter.requestDevice();
@@ -1170,17 +1275,25 @@
 					pass.draw(3);
 					pass.end();
 					device.queue.submit([encoder.finish()]);
-
-					frame = requestAnimationFrame(render);
 				}
 
-				resizeObserver = new ResizeObserver(configure);
+				renderLoop = createRenderLoop(
+					canvas,
+					(now) => render(now),
+					() => {
+						lastTime = performance.now();
+					}
+				);
+				resizeObserver = new ResizeObserver(() => {
+					configure();
+					renderLoop.redrawIfStatic();
+				});
 				resizeObserver.observe(canvas);
 				canvas.addEventListener('pointermove', addTrailPoint, { passive: true });
 				canvas.addEventListener('pointerdown', addRipple, { passive: true });
 				configure();
 				status = 'ready';
-				frame = requestAnimationFrame(render);
+				renderLoop.start();
 
 				return () => {
 					canvas?.removeEventListener('pointermove', addTrailPoint);
@@ -1202,7 +1315,7 @@
 
 		return () => {
 			stopped = true;
-			cancelAnimationFrame(frame);
+			renderLoop?.destroy();
 			resizeObserver?.disconnect();
 			removeListeners?.();
 			device?.destroy?.();
@@ -1218,7 +1331,7 @@
 			antialias: true,
 			depth: false,
 			stencil: false,
-			powerPreference: 'high-performance'
+			powerPreference: 'low-power'
 		});
 
 		if (!gl) {
@@ -1227,7 +1340,7 @@
 		}
 
 		let program;
-		let frame = 0;
+		let renderLoop;
 		let resizeObserver;
 		let lastTime = performance.now();
 		let lastStatsTime = lastTime;
@@ -1561,18 +1674,27 @@
 			uniform1i(gl, uniforms.rippleCount, ripples.length);
 
 			gl.drawArrays(gl.TRIANGLES, 0, 6);
-			frame = requestAnimationFrame(render);
 		}
 
-		resizeObserver = new ResizeObserver(resize);
+		renderLoop = createRenderLoop(
+			canvas,
+			(now) => render(now),
+			() => {
+				lastTime = performance.now();
+			}
+		);
+		resizeObserver = new ResizeObserver(() => {
+			resize();
+			renderLoop.redrawIfStatic();
+		});
 		resizeObserver.observe(canvas);
 		canvas.addEventListener('pointermove', addTrailPoint, { passive: true });
 		canvas.addEventListener('pointerdown', addRipple, { passive: true });
 		status = 'ready';
-		frame = requestAnimationFrame(render);
+		renderLoop.start();
 
 		return () => {
-			cancelAnimationFrame(frame);
+			renderLoop?.destroy();
 			resizeObserver?.disconnect();
 			canvas?.removeEventListener('pointermove', addTrailPoint);
 			canvas?.removeEventListener('pointerdown', addRipple);
