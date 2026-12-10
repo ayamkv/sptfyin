@@ -6,7 +6,7 @@ const LINK_NOT_FOUND_MESSAGE =
 const BOT_USER_AGENT_REGEX =
 	/\b(?:googlebot|bingbot|duckduckbot|baiduspider|yandexbot|slurp|mediapartners-google|facebookexternalhit|facebot|twitterbot|telegrambot|whatsapp|discordbot|slackbot|linkedinbot|applebot|pinterestbot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|crawler|spider|headlesschrome|phantomjs|lighthouse|curl|wget|python-requests|node-fetch|undici|axios|okhttp|go-http-client|libwww-perl|google-safety|google-firebase|dataminr|dub\.co|siteinfo)\b/i;
 
-export function isBot(userAgent) {
+export function _isBot(userAgent) {
 	if (!userAgent || typeof userAgent !== 'string') return false;
 	return BOT_USER_AGENT_REGEX.test(userAgent);
 }
@@ -35,7 +35,7 @@ export const load = async ({ params, request, locals, platform }) => {
 	}
 
 	const userAgent = request.headers.get('user-agent') || '';
-	const botRequest = isBot(userAgent);
+	const botRequest = _isBot(userAgent);
 
 	if (!botRequest) {
 		const cf_ipcountry = request.headers.get('CF-IPCountry');

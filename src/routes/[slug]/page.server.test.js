@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { isBot, load } from './+page.server.js';
+import { _isBot as isBot, load } from './+page.server.js';
 
 function createRouteContext({ viewListGetList, analyticsCreate, randomShortUpdate } = {}) {
 	const viewListGetListMock = viewListGetList || vi.fn(async () => ({ items: [] }));
