@@ -8,7 +8,11 @@ import {
 
 const pocketBaseURL = import.meta.env.VITE_POCKETBASE_URL;
 
-function shouldRefreshAuth(event) {
+export function shouldRefreshAuth(event) {
+	if (event.route?.id === '/[slug]') {
+		return false;
+	}
+
 	const { pathname } = event.url;
 	const accept = event.request.headers.get('accept') || '';
 	const isHtmlNavigation = accept.includes('text/html');
@@ -21,26 +25,18 @@ function shouldRefreshAuth(event) {
 /** @type {import('@sveltejs/kit').Handle} */
 export const handle = async ({ event, resolve }) => {
 	const pb = new PocketBase(pocketBaseURL);
+	const isRedirectRoute = event.route?.id === '/[slug]';
 
 	// Load existing auth from cookie
 	const cookieHeader = event.request.headers.get('cookie') || '';
 	pb.authStore.loadFromCookie(cookieHeader);
 
-	console.log('[Auth] Request cookies:', cookieHeader ? 'present' : 'none');
-	console.log('[Auth] Auth store valid:', pb.authStore.isValid);
-	console.log('[Auth] User ID:', pb.authStore.model?.id || 'none');
-
 	if (pb.authStore.isValid && shouldRefreshAuth(event)) {
 		try {
 			await pb.collection('users').authRefresh();
-			console.log('[Auth] Session refreshed successfully');
 		} catch (error) {
-			console.log('[Auth] Session refresh failed:', error.message);
 			if (error.status === 401 || error.status === 403) {
-				console.log('[Auth] Auth invalid, clearing store');
 				pb.authStore.clear();
-			} else {
-				console.log('[Auth] Temporary refresh failure, keeping auth store');
 			}
 		}
 	}
@@ -50,20 +46,12 @@ export const handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event);
 
-	if (pb.authStore.isValid && pb.authStore.model?.id) {
+	if (!isRedirectRoute && pb.authStore.isValid && pb.authStore.model?.id) {
 		const guestSecret = getGuestSessionSecret(event.cookies);
 
 		if (guestSecret) {
 			try {
-				const transferredCount = await transferGuestLinksToUser(
-					pb,
-					pb.authStore.model.id,
-					guestSecret
-				);
-
-				if (transferredCount > 0) {
-					console.log('[Guest Links] Transferred guest links:', transferredCount);
-				}
+				await transferGuestLinksToUser(pb, pb.authStore.model.id, guestSecret);
 				clearGuestSession(event.cookies, event.url);
 			} catch (error) {
 				console.error('[Guest Links] Failed to transfer guest links:', error);
@@ -77,8 +65,7 @@ export const handle = async ({ event, resolve }) => {
 	// Collect additional Set-Cookie values to append (never overwrite existing ones from routes)
 	const extraCookies = [];
 
-	if (pb.authStore.isValid && pb.authStore.token) {
-		console.log('[Auth] Appending valid auth cookie');
+	if (!isRedirectRoute && pb.authStore.isValid && pb.authStore.token) {
 		const exported = pb.authStore.exportToCookie({
 			httpOnly: true,
 			secure: secureFlag,
@@ -87,8 +74,7 @@ export const handle = async ({ event, resolve }) => {
 			maxAge: 7 * 24 * 60 * 60
 		});
 		if (exported) extraCookies.push(exported);
-	} else if (!pb.authStore.isValid && hadPbAuthCookie) {
-		console.log('[Auth] Appending clear auth cookie');
+	} else if (!isRedirectRoute && !pb.authStore.isValid && hadPbAuthCookie) {
 		extraCookies.push(
 			`pb_auth=; Path=/; HttpOnly; Max-Age=0; SameSite=lax${secureFlag ? '; Secure' : ''}`
 		);

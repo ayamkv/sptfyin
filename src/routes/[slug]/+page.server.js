@@ -3,40 +3,17 @@ import { redirect, error } from '@sveltejs/kit';
 const LINK_NOT_FOUND_MESSAGE =
 	'Link does not exist, but may be available in the future. <br>yeehaw 🔍🤠';
 
-// Function to check if user agent is a bot or crawler
-function isBot(userAgent) {
-	const botPatterns = [
-		'whatsapp',
-		'telegram',
-		'twitter',
-		'bot',
-		'crawler',
-		'spider',
-		'slurp',
-		'mediapartners-google',
-		'facebookexternalhit',
-		'telegrambot',
-		'google-safety',
-		'google-firebase',
-		'unknown',
-		'okhttp',
-		'python-requests/2.32.3',
-		'node-fetch',
-		'node',
-		'help@dataminr.com',
-		'axios',
-		'dub.co',
-		'iframe',
-		'siteinfo'
-	];
+const BOT_USER_AGENT_REGEX =
+	/\b(?:googlebot|bingbot|duckduckbot|baiduspider|yandexbot|slurp|mediapartners-google|facebookexternalhit|facebot|twitterbot|telegrambot|whatsapp|discordbot|slackbot|linkedinbot|applebot|pinterestbot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|crawler|spider|headlesschrome|phantomjs|lighthouse|curl|wget|python-requests|node-fetch|undici|axios|okhttp|go-http-client|libwww-perl|google-safety|google-firebase|dataminr|dub\.co|siteinfo)\b/i;
 
-	userAgent = userAgent.toLowerCase();
-	return botPatterns.some((pattern) => userAgent.includes(pattern));
+export function _isBot(userAgent) {
+	if (!userAgent || typeof userAgent !== 'string') return false;
+	return BOT_USER_AGENT_REGEX.test(userAgent);
 }
 
 export const prerender = false;
 
-export const load = async ({ params, request, locals }) => {
+export const load = async ({ params, request, locals, platform }) => {
 	const slug = params.slug;
 	let record;
 
@@ -57,33 +34,34 @@ export const load = async ({ params, request, locals }) => {
 		throw error(404, LINK_NOT_FOUND_MESSAGE);
 	}
 
-	const userAgent = request.headers.get('user-agent') || 'Unknown';
-	const botRequest = isBot(userAgent);
+	const userAgent = request.headers.get('user-agent') || '';
+	const botRequest = _isBot(userAgent);
 
 	if (!botRequest) {
 		const cf_ipcountry = request.headers.get('CF-IPCountry');
 
-		try {
-			await locals.pb.collection('analytics').create({
-				author: recordId,
-				utm_userAgent: userAgent,
-				utm_country: cf_ipcountry,
-				url_id: recordId,
-				rawData: cf_ipcountry,
-				created: new Date().toISOString()
-			});
-		} catch {
-			// Analytics writes are best-effort and must never block redirects.
-		}
+		// Best-effort parallel writes; never block or fail the redirect.
+		const recordClick = () =>
+			Promise.allSettled([
+				locals.pb.collection('analytics').create({
+					author: recordId,
+					utm_userAgent: userAgent || 'Unknown',
+					utm_country: cf_ipcountry,
+					url_id: recordId,
+					rawData: cf_ipcountry,
+					created: new Date().toISOString()
+				}),
+				locals.pb.collection('random_short').update(recordId, {
+					'utm_view+': 1
+				})
+			]);
 
-		try {
-			await locals.pb.collection('random_short').update(recordId, {
-				'utm_view+': 1
-			});
-		} catch {
-			// View count updates are best-effort and must never block redirects.
+		if (typeof platform?.context?.waitUntil === 'function') {
+			platform.context.waitUntil(recordClick());
+		} else {
+			await recordClick();
 		}
 	}
 
-	redirect(301, link);
+	redirect(302, link);
 };
