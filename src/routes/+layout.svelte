@@ -8,7 +8,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { page } from '$app/stores';
 	import { resolve } from '$app/paths';
-	import logo from '$lib/images/logo.png';
+	import logo from '$lib/images/logo.svg';
 	import MaintenanceToast from '$lib/components/maintenance-toast.svelte';
 
 	/**
@@ -123,19 +123,15 @@
 		const reqId = ++avatarRequestId;
 		avatarLoading = true;
 		try {
-			const microlinkUrl = `https://api.microlink.io/?url=https://open.spotify.com/user/${currentUser.spotify_id}`;
-			const response = await fetch(microlinkUrl);
+			const response = await fetch(
+				`/api/avatar/${encodeURIComponent(currentUser.spotify_id)}?seed=${encodeURIComponent(currentUser.id)}`
+			);
 			if (!response.ok) {
-				throw new Error(`Microlink API error: ${response.status}`);
+				throw new Error(`Avatar API error: ${response.status}`);
 			}
 			const data = await response.json();
-			if (data.status === 'success' && data.data?.image?.url) {
-				avatarUrl = data.data.image.url;
-				spotifyAvatarCache.set(currentUser.id, avatarUrl);
-			} else {
-				avatarUrl = `https://api.dicebear.com/9.x/glass/svg?seed=${currentUser.id}`;
-				spotifyAvatarCache.set(currentUser.id, avatarUrl);
-			}
+			avatarUrl = data.avatarUrl || `https://api.dicebear.com/9.x/glass/svg?seed=${currentUser.id}`;
+			spotifyAvatarCache.set(currentUser.id, avatarUrl);
 		} catch (e) {
 			console.warn('[Layout] Failed to fetch avatar:', e);
 			avatarUrl = `https://api.dicebear.com/9.x/glass/svg?seed=${currentUser.id}`;

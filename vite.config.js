@@ -4,6 +4,9 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite';
 // import mkcert from'vite-plugin-mkcert'
 
 export default defineConfig({
+	esbuild: {
+		pure: ['console.log']
+	},
 	optimizeDeps: {
 		exclude: ['@mori2003/jsimgui']
 	},

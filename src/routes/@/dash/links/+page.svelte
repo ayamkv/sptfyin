@@ -295,27 +295,18 @@
 		}
 
 		try {
-			const microlinkUrl = `https://api.microlink.io/?url=https://open.spotify.com/user/${user.spotify_id}`;
-			console.log('[Dashboard] Fetching avatar from:', microlinkUrl);
-
-			const response = await fetch(microlinkUrl);
+			const response = await fetch(
+				`/api/avatar/${encodeURIComponent(user.spotify_id)}?seed=${encodeURIComponent(user.id)}`
+			);
 
 			if (!response.ok) {
-				throw new Error(`Microlink API error: ${response.status}`);
+				throw new Error(`Avatar API error: ${response.status}`);
 			}
 
 			const data = await response.json();
-
-			if (data.status === 'success' && data.data?.image?.url) {
-				avatarUrl = data.data.image.url;
-				console.log('[Dashboard] Avatar URL fetched:', avatarUrl);
-			} else {
-				console.warn('[Dashboard] No image found in Microlink response:', data);
-				avatarUrl = `https://api.dicebear.com/9.x/glass/svg?seed=${user.id}`;
-			}
+			avatarUrl = data.avatarUrl || `https://api.dicebear.com/9.x/glass/svg?seed=${user.id}`;
 		} catch (error) {
-			console.error('[Dashboard] Failed to fetch avatar from Microlink:', error);
-			// Fallback to Dicebear avatar if Microlink fails
+			console.error('[Dashboard] Failed to fetch avatar:', error);
 			avatarUrl = `https://api.dicebear.com/9.x/glass/svg?seed=${user.id}`;
 		} finally {
 			avatarLoading = false;

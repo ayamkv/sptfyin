@@ -8,6 +8,7 @@
 	import { generateRandomURL, getRecentRecords, isSlugAvailable } from '$lib/pocketbase';
 	import { clearHomeDataCache, getHomeData } from '$lib/homeDataCache';
 	import { findUrl, isSpotifyShortLink, sanitizeCustomSlug } from '$lib/utils';
+	import { generateQrDataUrl } from '$lib/qr';
 	import { isMaintenanceActive } from '$lib/maintenance';
 	import { isReservedRootSlug } from '$lib/reserved-slugs';
 	import {
@@ -88,10 +89,8 @@
 	}
 
 	let qrDomain = $derived(selected === 'sptfy.in' ? 'sptfy.in' : `${selected}.sptfy.in`);
-	let qrUrl = $derived(
-		`https://api.qrserver.com/v1/create-qr-code?size=350x350&margin=20&data=https://${qrDomain}/${shortIdDisplay}`
-	);
 	let previewShortURL = $derived(`https://${qrDomain}/${shortIdDisplay}`);
+	let qrUrl = $derived(generateQrDataUrl(previewShortURL));
 	let inputText = $state(null);
 	let isError = $state(false);
 	let alertDialogTitle = $state('');
@@ -624,10 +623,7 @@
 
 <svelte:head>
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta
-		name="twitter:image"
-		content="https://raw.githubusercontent.com/ayamkv/sptfyin/refs/heads/main/src/lib/images/og/og.png"
-	/>
+	<meta name="twitter:image" content="https://www.sptfy.in/og.png" />
 	<meta name="twitter:creator" content="@sptfyin" />
 	<meta
 		name="twitter:description"
@@ -650,10 +646,7 @@
 		property="og:description"
 		content="make your Spotify URLs looks clean with sptfy.in, without ads, paywalls or other nonsense. just paste the link and you're done!😸"
 	/>
-	<meta
-		property="og:image"
-		content="https://raw.githubusercontent.com/ayamkv/sptfyin/refs/heads/main/src/lib/images/og/og.png"
-	/>
+	<meta property="og:image" content="https://www.sptfy.in/og.png" />
 </svelte:head>
 
 {#if browser}
