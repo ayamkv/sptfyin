@@ -12,7 +12,7 @@ export async function PATCH({ locals, request }) {
 	const updateData = { onboarded: true };
 
 	if (username !== undefined) {
-		if (!/^[\w][\w.\-]*$/.test(username) || username.length < 3 || username.length > 150) {
+		if (!/^[\w][\w.-]*$/.test(username) || username.length < 3 || username.length > 150) {
 			throw error(400, 'invalid username');
 		}
 		updateData.username = username;

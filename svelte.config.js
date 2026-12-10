@@ -16,9 +16,6 @@ const config = {
 		adapter: cloudflare(),
 		csrf: {
 			checkOrigin: true
-		},
-		alias: {
-			'@/*': './path/to/lib/*'
 		}
 	}
 };
