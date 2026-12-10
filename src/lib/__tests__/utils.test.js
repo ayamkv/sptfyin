@@ -1,5 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeCustomSlug, formatNumber } from '../utils.js';
+import { findUrl, sanitizeCustomSlug, formatNumber } from '../utils.js';
+
+describe('findUrl', () => {
+	it('returns null for empty or non-Spotify input', () => {
+		expect(findUrl('')).toBeNull();
+		expect(findUrl(null)).toBeNull();
+		expect(findUrl('https://example.com/track/123')).toBeNull();
+	});
+
+	it('extracts standard and localized Spotify URLs', () => {
+		expect(findUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=abc123')).toBe(
+			'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=abc123'
+		);
+		expect(findUrl('Check this out https://open.spotify.com/intl-id/album/12345?si=xyz!')).toBe(
+			'https://open.spotify.com/intl-id/album/12345?si=xyz'
+		);
+	});
+
+	it('deduplicates pasted-twice URLs with or without query strings and whitespace', () => {
+		const track = 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=abc123';
+		expect(findUrl(`${track}${track}`)).toBe(track);
+		expect(findUrl(`${track} ${track}`)).toBe(track);
+		expect(
+			findUrl('https://open.spotify.com/playlist/abc123https://open.spotify.com/playlist/abc123')
+		).toBe('https://open.spotify.com/playlist/abc123');
+	});
+
+	it('extracts spotify.link and spotify.app.link short URLs without duplicating', () => {
+		expect(findUrl('https://spotify.link/abc123https://spotify.link/abc123')).toBe(
+			'https://spotify.link/abc123'
+		);
+		expect(findUrl('Listen: https://spotify.app.link/xyz789.')).toBe(
+			'https://spotify.app.link/xyz789'
+		);
+	});
+});
 
 describe('sanitizeCustomSlug', () => {
 	it('returns empty string for falsy values', () => {

@@ -30,8 +30,6 @@
 	let turnstileStatus = $state('pending'); // 'pending' | 'verifying' | 'verified' | 'error' | 'expired'
 	let footerHeight = $state(0);
 	let cornerSize = $derived(footerHeight / 2);
-	let isIOS = false;
-	let isFirefox = false;
 	let records = $state([]);
 	let ownedLinks = $state([]);
 	let topRecords = $state([]);
@@ -189,10 +187,6 @@
 		if (latestUpdate) {
 			latestUpdateSeen = localStorage.getItem(releaseSeenStorageKey(latestUpdate)) === '1';
 		}
-
-		const ua = navigator.userAgent.toLowerCase();
-		isIOS = ua.includes('iphone os') || (ua.includes('mac os') && navigator.maxTouchPoints > 0);
-		isFirefox = ua.includes('firefox/');
 	});
 
 	function handleLatestUpdateClick() {
@@ -258,96 +252,81 @@
 		}
 	}
 
-	async function handlePaste() {
-		try {
-			const permission = await navigator.permissions.query({ name: 'clipboard-read' });
+	async function applyPastedText(rawText) {
+		if (isExpandingUrl) return;
 
-			if (permission.state === 'granted' || permission.state === 'prompt') {
-				const text = await navigator.clipboard.readText();
-				let extractedUrl = findUrl(text);
+		const extractedUrl = findUrl(rawText);
+		if (!extractedUrl) {
+			inputText = '';
+			showErrorDialog({
+				title: strings.ErrorClipboardNoSpotifyURLTitle,
+				description: strings.ErrorClipboardNoSpotifyURLDesc,
+				icon: strings.ErrorClipboardNoSpotifyURLIcon
+			});
+			return;
+		}
 
-				if (extractedUrl && isSpotifyShortLink(extractedUrl)) {
-					inputText = extractedUrl;
-
-					const expandedUrl = await expandSpotifyUrl(extractedUrl);
-					if (expandedUrl) {
-						inputText = expandedUrl;
-					} else {
-						inputText = null;
-					}
-					return;
-				}
-
-				setTimeout(() => {
-					inputText = extractedUrl;
-
-					if (inputText === null) {
-						setTimeout(() => {
-							showErrorDialog({
-								title: strings.ErrorClipboardNoSpotifyURLTitle,
-								description: strings.ErrorClipboardNoSpotifyURLDesc,
-								icon: strings.ErrorClipboardNoSpotifyURLIcon
-							});
-						}, 1);
-					}
-				}, 4);
+		if (isSpotifyShortLink(extractedUrl)) {
+			inputText = extractedUrl;
+			const expandedUrl = await expandSpotifyUrl(extractedUrl);
+			if (expandedUrl) {
+				inputText = expandedUrl;
 			} else {
+				inputText = '';
+				showErrorDialog({
+					title: strings.ErrorClipboardNoSpotifyURLTitle,
+					description: 'Could not resolve the Spotify short link',
+					icon: strings.ErrorClipboardNoSpotifyURLIcon
+				});
+			}
+			return;
+		}
+
+		inputText = extractedUrl;
+	}
+
+	async function handlePaste() {
+		if (isExpandingUrl) return;
+
+		if (!navigator.clipboard?.readText) {
+			toast.info('Paste manually into the URL box', {
+				description: 'Long-press or use Ctrl+V / Cmd+V in the input field to paste your link.'
+			});
+			return;
+		}
+
+		try {
+			const text = await navigator.clipboard.readText();
+			await applyPastedText(text);
+		} catch (e) {
+			const name = e?.name || '';
+			const errText = String(e || '').toLowerCase();
+			console.error('Failed to read clipboard:', e);
+
+			if (
+				name === 'NotAllowedError' ||
+				errText.includes('denied') ||
+				errText.includes('permission')
+			) {
 				showErrorDialog({
 					title: strings.ErrorClipboardPermTitle,
 					description: strings.ErrorClipboardPermissionDesc
 				});
-			}
-		} catch (e) {
-			let errText = String(e).toLowerCase();
-
-			if (errText.includes('denied')) isError = true;
-			console.error('Failed to read clipboard: ', errText);
-			if (errText.includes('function') && isFirefox)
-				alert('Firefox does not support clipboard access');
-			if (errText.includes('dismissed') || isIOS)
-				alert(
-					'Sorry! iOS Safari does not support clipboard access, so you have to paste manually 😔'
-				);
-		}
-	}
-
-	async function handleInputOnPaste() {
-		try {
-			const text = await navigator.clipboard.readText();
-			let extractedUrl = findUrl(text);
-
-			if (extractedUrl && isSpotifyShortLink(extractedUrl)) {
-				inputText = extractedUrl;
-
-				const expandedUrl = await expandSpotifyUrl(extractedUrl);
-				if (expandedUrl) {
-					inputText = expandedUrl;
-				} else {
-					inputText = null;
-					showErrorDialog({
-						title: strings.ErrorClipboardNoSpotifyURLTitle,
-						description: 'Could not resolve the Spotify short link',
-						icon: strings.ErrorClipboardNoSpotifyURLIcon
-					});
-				}
 				return;
 			}
 
-			inputText = extractedUrl;
-			setTimeout(() => {
-				if (inputText === null) {
-					setTimeout(() => {
-						showErrorDialog({
-							title: strings.ErrorClipboardNoSpotifyURLTitle,
-							description: strings.ErrorClipboardNoSpotifyURLDesc,
-							icon: strings.ErrorClipboardNoSpotifyURLIcon
-						});
-					}, 1);
-				}
-			}, 4);
-		} catch (err) {
-			console.error(err);
+			toast.info('Paste manually into the URL box', {
+				description: 'Long-press or use Ctrl+V / Cmd+V in the input field to paste your link.'
+			});
 		}
+	}
+
+	function handleInputOnPaste(event) {
+		const pastedText = event?.clipboardData?.getData('text');
+		if (!pastedText) return;
+
+		event.preventDefault();
+		void applyPastedText(pastedText);
 	}
 
 	let promiseResolve;
@@ -466,13 +445,23 @@
 			return;
 		}
 
+		const cleanedInputUrl = findUrl(inputText);
+		if (!cleanedInputUrl) {
+			showErrorDialog({
+				title: strings.ErrorCreatedRecordNoInputTitle,
+				description: strings.ErrorCreatedRecordNoInputDesc
+			});
+			loading = false;
+			return;
+		}
+
 		let url_id = finalCustomShortId;
 
 		if (!finalCustomShortId) {
 			url_id = preGeneratedUrlId;
 			preGeneratedUrlId = await generateRandomURL();
 		}
-		inputText = findUrl(inputText);
+		inputText = cleanedInputUrl;
 		let dataForm = {
 			from: inputText,
 			id_url: url_id,
