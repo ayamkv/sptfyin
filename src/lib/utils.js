@@ -235,6 +235,15 @@ export const createLoadObserver = (handler) => {
 	return onload;
 };
 
+export function sanitizeCustomSlug(value) {
+	if (!value) return '';
+	return String(value)
+		.toLowerCase()
+		.replace(/[^a-z0-9\-_]/g, '-')
+		.replace(/[-_]{2,}/g, '-')
+		.replace(/^[-_]+|[-_]+$/g, '');
+}
+
 /**
  * Format a number to a compact form (e.g., 1000 -> 1k, 1500 -> 1.5k)
  * @param {number} num - The number to format

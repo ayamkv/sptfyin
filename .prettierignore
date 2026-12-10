@@ -11,6 +11,7 @@ pocketbase/pb_data/
 .beads/
 
 # Generated / tool directories
+CHANGELOG.md
 coverage/
 .claude/
 
