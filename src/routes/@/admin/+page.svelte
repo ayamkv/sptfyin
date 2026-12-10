@@ -1,4 +1,5 @@
 <script>
+	import { SvelteMap } from 'svelte/reactivity';
 	import * as Card from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
 	import * as Table from '$lib/components/ui/table';
@@ -13,10 +14,16 @@
 	const getInitialMetrics = () => data.initialMetrics ?? null;
 	const getInitialLoadError = () => data.loadError ?? '';
 
+	const rangeCache = new SvelteMap();
+	if (getInitialMetrics()) {
+		rangeCache.set(getInitialDays(), getInitialMetrics());
+	}
+
 	let selectedDays = $state(getInitialDays());
 	let metrics = $state(getInitialMetrics());
 	let isLoading = $state(false);
 	let errorMessage = $state(getInitialLoadError());
+	let activeController = null;
 
 	let summary = $derived(
 		metrics?.summary ?? {
@@ -46,27 +53,46 @@
 	let browserMax = $derived(getMaxCount(browserBreakdown));
 	let subdomainMax = $derived(getMaxCount(subdomainBreakdown));
 
-	async function loadMetrics(days) {
-		if (isLoading) return;
-
+	async function loadMetrics(days, { refresh = false } = {}) {
 		selectedDays = days;
-		isLoading = true;
 		errorMessage = '';
 
+		if (!refresh && rangeCache.has(days)) {
+			metrics = rangeCache.get(days);
+			return;
+		}
+
+		activeController?.abort();
+		const controller = new AbortController();
+		activeController = controller;
+		isLoading = true;
+
 		try {
-			const response = await fetch(`/api/admin/metrics?days=${days}`);
+			const query = refresh ? `?days=${days}&refresh=1` : `?days=${days}`;
+			const response = await fetch(`/api/admin/metrics${query}`, {
+				signal: controller.signal
+			});
 
 			if (!response.ok) {
-				throw new Error('Failed to load admin metrics');
+				const body = await response.json().catch(() => null);
+				throw new Error(body?.message || `Failed to load admin metrics (${response.status})`);
 			}
 
-			metrics = await response.json();
+			const payload = await response.json();
+			rangeCache.set(days, payload);
+			if (activeController === controller) {
+				metrics = payload;
+			}
 		} catch (error) {
+			if (error?.name === 'AbortError') return;
 			console.error('[Admin Dashboard] Failed to refresh metrics', error);
 			errorMessage =
 				error instanceof Error ? error.message : 'Something went wrong while loading metrics.';
 		} finally {
-			isLoading = false;
+			if (activeController === controller) {
+				isLoading = false;
+				activeController = null;
+			}
 		}
 	}
 
@@ -97,21 +123,6 @@
 		return `${((safeValue / safeTotal) * 100).toFixed(1)}%`;
 	}
 
-	function formatDayLabel(value) {
-		if (!value) return '-';
-		// Week key: "2026-W09"
-		if (/^\d{4}-W\d{2}$/.test(value)) return value;
-		// Month key: "2026-03"
-		if (/^\d{4}-\d{2}$/.test(value)) {
-			const [year, month] = value.split('-');
-			const date = new Date(Date.UTC(Number(year), Number(month) - 1, 1));
-			return date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
-		}
-		const date = new Date(value);
-		if (Number.isNaN(date.getTime())) return value;
-		return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-	}
-
 	function parseBucketDate(value) {
 		if (!value) return new Date();
 		// Week key: "2026-W09" → approximate to Monday of that week
@@ -121,9 +132,8 @@
 			const week = Number(weekMatch[2]);
 			const jan4 = new Date(Date.UTC(year, 0, 4));
 			const dayOfWeek = jan4.getUTCDay() || 7;
-			const monday = new Date(jan4);
-			monday.setUTCDate(jan4.getUTCDate() - dayOfWeek + 1 + (week - 1) * 7);
-			return monday;
+			const offsetDays = 4 - dayOfWeek + 1 + (week - 1) * 7;
+			return new Date(Date.UTC(year, 0, offsetDays));
 		}
 		// Month key: "2026-03" → first day of month
 		if (/^\d{4}-\d{2}$/.test(value)) {
@@ -131,6 +141,13 @@
 			return new Date(Date.UTC(Number(year), Number(month) - 1, 1));
 		}
 		return new Date(value);
+	}
+
+	function formatGeneratedAt(iso) {
+		if (!iso) return '';
+		const parsed = new Date(iso);
+		if (Number.isNaN(parsed.getTime())) return '';
+		return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 	}
 
 	function countryFlag(code) {
@@ -177,15 +194,26 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
+			{#if metrics?.generatedAt}
+				<span class="mr-1 text-xs text-muted-foreground">
+					Updated {formatGeneratedAt(metrics.generatedAt)}{metrics.cached ? ' (cached)' : ''}
+				</span>
+			{/if}
 			{#each DAY_OPTIONS as days (days)}
 				<Button
 					variant={selectedDays === days ? 'default' : 'outline'}
 					onclick={() => loadMetrics(days)}
-					disabled={isLoading}
 				>
 					{days === 0 ? 'All time' : `${days} days`}
 				</Button>
 			{/each}
+			<Button
+				variant="outline"
+				onclick={() => loadMetrics(selectedDays, { refresh: true })}
+				disabled={isLoading}
+			>
+				{isLoading ? 'Refreshing...' : 'Refresh'}
+			</Button>
 		</div>
 	</div>
 
