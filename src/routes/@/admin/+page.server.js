@@ -1,6 +1,10 @@
 import { redirect, error } from '@sveltejs/kit';
 import { isAdminAuthorized } from '$lib/server/admin-auth';
-import { buildAdminMetrics, parseDaysParam } from '$lib/server/admin-metrics';
+import {
+	buildAdminMetrics,
+	formatAdminMetricsError,
+	parseDaysParam
+} from '$lib/server/admin-metrics';
 import { LOGIN_PATH } from '$lib/server/auth-flow';
 
 export const load = async ({ locals, url }) => {
@@ -25,13 +29,14 @@ export const load = async ({ locals, url }) => {
 		};
 	} catch (err) {
 		console.error('[Admin Dashboard] Failed to load initial metrics', {
-			message: err?.message
+			message: err?.message,
+			upstreamStatus: err?.upstreamStatus
 		});
 
 		return {
 			initialDays,
 			initialMetrics: null,
-			loadError: 'Failed to load admin metrics'
+			loadError: formatAdminMetricsError(err)
 		};
 	}
 };

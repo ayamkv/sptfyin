@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/server/admin-metrics', () => ({
 	parseDaysParam: vi.fn(() => 30),
+	formatAdminMetricsError: vi.fn(() => 'Failed to load admin metrics'),
 	buildAdminMetrics: vi.fn(async () => ({
 		rangeDays: 30,
 		summary: {

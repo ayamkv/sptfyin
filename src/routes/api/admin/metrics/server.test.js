@@ -4,6 +4,7 @@ import * as metricsModule from '$lib/server/admin-metrics';
 
 vi.mock('$lib/server/admin-metrics', () => ({
 	parseDaysParam: vi.fn(() => 30),
+	formatAdminMetricsError: vi.fn(() => 'Failed to load admin metrics'),
 	buildAdminMetrics: vi.fn(async () => ({
 		rangeDays: 30,
 		summary: {
@@ -15,7 +16,11 @@ vi.mock('$lib/server/admin-metrics', () => ({
 	}))
 }));
 
-function createContext({ user, isSuperuser = false, days = null } = {}) {
+function createContext({ user, isSuperuser = false, days = null, refresh = false } = {}) {
+	const params = new URLSearchParams();
+	if (days !== null) params.set('days', String(days));
+	if (refresh) params.set('refresh', '1');
+	const query = params.toString();
 	return {
 		locals: {
 			user: user || null,
@@ -25,7 +30,7 @@ function createContext({ user, isSuperuser = false, days = null } = {}) {
 				}
 			}
 		},
-		url: new URL(`https://sptfy.in/api/admin/metrics${days ? `?days=${days}` : ''}`)
+		url: new URL(`https://sptfy.in/api/admin/metrics${query ? `?${query}` : ''}`)
 	};
 }
 
@@ -64,12 +69,30 @@ describe('GET /api/admin/metrics', () => {
 		expect(metricsModule.parseDaysParam).toHaveBeenCalledWith('90');
 		expect(metricsModule.buildAdminMetrics).toHaveBeenCalledWith(
 			expect.objectContaining({
-				days: 30
+				days: 30,
+				refresh: false
 			})
 		);
 		expect(response.status).toBe(200);
 
 		const payload = await response.json();
 		expect(payload.summary.totalLinks).toBe(10);
+	});
+
+	it('forwards refresh=1 to buildAdminMetrics', async () => {
+		await GET(
+			createContext({
+				user: { id: 'admin_1', email: 'admin@sptfy.in' },
+				isSuperuser: true,
+				days: 7,
+				refresh: true
+			})
+		);
+
+		expect(metricsModule.buildAdminMetrics).toHaveBeenCalledWith(
+			expect.objectContaining({
+				refresh: true
+			})
+		);
 	});
 });

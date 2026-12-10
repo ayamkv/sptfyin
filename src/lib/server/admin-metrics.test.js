@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildAdminMetrics, parseDaysParam, clearMetricsCache } from './admin-metrics.js';
+import {
+	buildAdminMetrics,
+	parseDaysParam,
+	clearMetricsCache,
+	formatAdminMetricsError
+} from './admin-metrics.js';
 
 // Mock global fetch
 const mockFetch = vi.fn();
@@ -57,8 +62,9 @@ describe('parseDaysParam', () => {
 		expect(parseDaysParam(-1)).toBe(30);
 	});
 
-	it('treats null as 0 (all-time) since Number(null) === 0', () => {
-		expect(parseDaysParam(null)).toBe(0);
+	it('defaults null and empty string to 30 days instead of all-time', () => {
+		expect(parseDaysParam(null)).toBe(30);
+		expect(parseDaysParam('')).toBe(30);
 	});
 
 	it('handles string numbers', () => {
@@ -171,16 +177,45 @@ describe('buildAdminMetrics', () => {
 		expect(r2.rangeDays).toBe(90);
 	});
 
-	it('throws on non-ok response', async () => {
+	it('bypasses cache and passes refresh=1 when refresh is true', async () => {
+		mockFetch
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => MOCK_RESPONSE
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({ ...MOCK_RESPONSE, generatedAt: '2026-03-04T00:05:00.000Z' })
+			});
+
+		await buildAdminMetrics({ pb: createPb(), days: 30 });
+		const refreshed = await buildAdminMetrics({ pb: createPb(), days: 30, refresh: true });
+
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+		expect(mockFetch).toHaveBeenLastCalledWith(
+			'https://pb.sptfy.in/api/admin/stats?days=30&refresh=1',
+			expect.objectContaining({ method: 'GET' })
+		);
+		expect(refreshed.generatedAt).toBe('2026-03-04T00:05:00.000Z');
+	});
+
+	it('throws with upstreamStatus on non-ok response', async () => {
 		mockFetch.mockResolvedValueOnce({
 			ok: false,
-			status: 500,
-			text: async () => 'Internal Server Error'
+			status: 403,
+			text: async () => '{"message":"Admin access required."}'
 		});
 
-		await expect(buildAdminMetrics({ pb: createPb(), days: 30 })).rejects.toThrow(
-			'PB admin stats endpoint returned 500'
-		);
+		await expect(buildAdminMetrics({ pb: createPb(), days: 30 })).rejects.toMatchObject({
+			message: expect.stringContaining('PB admin stats endpoint returned 403'),
+			upstreamStatus: 403
+		});
+	});
+
+	it('formats diagnostic error messages for upstream failures', () => {
+		expect(formatAdminMetricsError({ upstreamStatus: 403 })).toContain('ADMIN_EMAIL_ALLOWLIST');
+		expect(formatAdminMetricsError({ upstreamStatus: 504 })).toContain('504');
+		expect(formatAdminMetricsError(new Error('network'))).toBe('Failed to load admin metrics');
 	});
 
 	it('defaults to 30 days when invalid days param is given', async () => {

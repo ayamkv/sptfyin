@@ -1,6 +1,10 @@
 import { json, error } from '@sveltejs/kit';
 import { isAdminAuthorized } from '$lib/server/admin-auth';
-import { buildAdminMetrics, parseDaysParam } from '$lib/server/admin-metrics';
+import {
+	buildAdminMetrics,
+	formatAdminMetricsError,
+	parseDaysParam
+} from '$lib/server/admin-metrics';
 
 export async function GET({ locals, url }) {
 	if (!locals.user) throw error(401, 'Authentication required');
@@ -11,18 +15,22 @@ export async function GET({ locals, url }) {
 	}
 
 	const rangeDays = parseDaysParam(url.searchParams.get('days'));
+	const refresh = url.searchParams.get('refresh') === '1';
 
 	try {
 		const metrics = await buildAdminMetrics({
 			pb: locals.pb,
-			days: rangeDays
+			days: rangeDays,
+			refresh
 		});
 
 		return json(metrics);
 	} catch (err) {
 		console.error('[Admin Metrics API] Failed to build metrics', {
-			message: err?.message
+			message: err?.message,
+			upstreamStatus: err?.upstreamStatus
 		});
-		throw error(500, 'Failed to load admin metrics');
+		const status = err?.upstreamStatus === 403 ? 502 : 500;
+		throw error(status, formatAdminMetricsError(err));
 	}
 }
