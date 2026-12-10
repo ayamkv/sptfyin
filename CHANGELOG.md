@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0](https://github.com/ayamkv/sptfyin/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+
+### Features
+
+* make redesigned homepage default and modularize home components ([#66](https://github.com/ayamkv/sptfyin/issues/66)) ([2bc33b5](https://github.com/ayamkv/sptfyin/commit/2bc33b5fddad7670fe690f9e0c5828897c6c9c4e))
+
+
+### Bug Fixes
+
+* reduce shader GPU power, pause offscreen/reduced-motion, and fix mobile nav/dvh layout ([#71](https://github.com/ayamkv/sptfyin/issues/71)) ([390b660](https://github.com/ayamkv/sptfyin/commit/390b660fdd7f766fd3f6eb0cfbb700e0d05f260f))
+* unify home paste flow, remove blocking alerts, and deduplicate pasted URLs ([#67](https://github.com/ayamkv/sptfyin/issues/67)) ([9b5fca2](https://github.com/ayamkv/sptfyin/commit/9b5fca295a7edd88f38c6bd829ad850b65a32722))
+
+
+### Performance Improvements
+
+* add admin stats indexes, PocketBase store caching, query consolidation, and range cache ([#73](https://github.com/ayamkv/sptfyin/issues/73)) ([00b82f4](https://github.com/ayamkv/sptfyin/commit/00b82f40c55a4db0ebab9787c35dbb7812e1ae69))
+* image, font, header, client-side QR, and cached avatar cleanup ([#70](https://github.com/ayamkv/sptfyin/issues/70)) ([1154241](https://github.com/ayamkv/sptfyin/commit/115424117c24e01616df02c09047eac376b6f78e))
+* optimize redirect hot path (skip authRefresh, waitUntil writes, 302, tighter bot list) ([#69](https://github.com/ayamkv/sptfyin/issues/69)) ([756fc73](https://github.com/ayamkv/sptfyin/commit/756fc730a9a2f5eae63b9076570978ffb1e98ddf))
+
 ## [0.2.0](https://github.com/ayamkv/sptfyin/compare/v0.1.0...v0.2.0) (2026-12-09)
 
 
