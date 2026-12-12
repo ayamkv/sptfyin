@@ -1,13 +1,27 @@
-// import getrecentrecords from pocketbase.js
-// import { getRecentRecords } from "$lib/pocketbase";
+export const load = async ({ fetch }) => {
+	try {
+		const response = await fetch('/api/home-data');
+		if (!response.ok) {
+			return {
+				homeData: null,
+				homeDataLoaded: false
+			};
+		}
 
-// export const load = async ({ fetch }) => {
-//     const getRecentRecordsRes = async () => {
-//         const recentRes = await getRecentRecords('random_short');
-//         const recentData = recentRes.json
-//         return recentData;
-//     }
-//     return {
-//         recentData: await getRecentRecordsRes()
-//     }
-// }
+		const homeData = await response.json();
+		return {
+			homeData: {
+				totalLinkCreated: homeData.totalLinkCreated ?? null,
+				totalClicks: homeData.totalClicks ?? null,
+				top: Array.isArray(homeData.top) ? homeData.top : [],
+				recent: Array.isArray(homeData.recent) ? homeData.recent : []
+			},
+			homeDataLoaded: true
+		};
+	} catch {
+		return {
+			homeData: null,
+			homeDataLoaded: false
+		};
+	}
+};

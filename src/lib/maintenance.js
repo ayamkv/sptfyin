@@ -153,6 +153,35 @@ export function hasScheduledMaintenance(now = Date.now()) {
 }
 
 /**
+ * Return milliseconds until the next maintenance state transition (start or end),
+ * or null if no future transition is scheduled.
+ * @param {number} [now]
+ * @returns {number | null}
+ */
+export function getNextMaintenanceTransitionMs(now = Date.now()) {
+	const mode = getMaintenanceMode();
+	if (mode !== 'auto') return null;
+
+	const startDate = getScheduledMaintenanceDate();
+	if (!startDate) return null;
+
+	const startMs = startDate.getTime();
+	if (startMs > now) {
+		return startMs - now;
+	}
+
+	const endDate = getMaintenanceEndDate();
+	if (!endDate) return null;
+
+	const endMs = endDate.getTime();
+	if (endMs > startMs && endMs > now) {
+		return endMs - now;
+	}
+
+	return null;
+}
+
+/**
  * Get the current maintenance state
  * @returns {{ status: 'normal' | 'scheduled' | 'active', type: string | null, message: string | null, note: string | null, scheduledDate: Date | null, endDate: Date | null }}
  */

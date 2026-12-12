@@ -9,7 +9,7 @@ function mockResponse(body, ok = true, status = 200) {
 	};
 }
 
-function createMockFetch(viewListTotal, analyticsTotal, topItems) {
+function createMockFetch(viewListTotal, analyticsTotal, topItems, recentItems = []) {
 	return vi.fn(async (url) => {
 		const urlStr = typeof url === 'string' ? url : url.toString();
 
@@ -19,13 +19,18 @@ function createMockFetch(viewListTotal, analyticsTotal, topItems) {
 				totalItems: topItems?.length || 0
 			});
 		}
+		if (urlStr.includes('viewList') && urlStr.includes('sort=-created')) {
+			return mockResponse({
+				items: recentItems || [],
+				totalItems: recentItems?.length || 0
+			});
+		}
 		if (urlStr.includes('analytics')) {
 			return mockResponse({
 				items: [],
 				totalItems: analyticsTotal || 0
 			});
 		}
-		// Default: viewList count
 		return mockResponse({
 			items: [],
 			totalItems: viewListTotal || 0
@@ -34,7 +39,7 @@ function createMockFetch(viewListTotal, analyticsTotal, topItems) {
 }
 
 describe('GET /api/home-data', () => {
-	it('returns counters and top links', async () => {
+	it('returns counters, top links, and recent links', async () => {
 		const topItems = [
 			{
 				id_url: 'top1',
@@ -44,8 +49,16 @@ describe('GET /api/home-data', () => {
 				utm_view: 100
 			}
 		];
+		const recentItems = [
+			{
+				id_url: 'rec1',
+				from: 'https://spotify.com/track/9',
+				created: '2026-06-01',
+				subdomain: 'sptfy.in'
+			}
+		];
 
-		const mockFetch = createMockFetch(42, 500, topItems);
+		const mockFetch = createMockFetch(42, 500, topItems, recentItems);
 
 		const response = await GET({ fetch: mockFetch, setHeaders: vi.fn() });
 		const data = await response.json();
@@ -54,19 +67,29 @@ describe('GET /api/home-data', () => {
 		expect(data.totalClicks).toBe(500);
 		expect(data.top).toHaveLength(1);
 		expect(data.top[0].utm_view).toBe(100);
+		expect(data.recent).toHaveLength(1);
+		expect(data.recent[0].id_url).toBe('rec1');
 	});
 
-	it('does not include recent field', async () => {
-		const mockFetch = createMockFetch(0, 0, []);
+	it('caps top and recent arrays at 4 items', async () => {
+		const many = Array.from({ length: 6 }, (_, i) => ({
+			id_url: `slug${i}`,
+			from: `https://open.spotify.com/track/${i}`,
+			created: '2026-06-01',
+			subdomain: 'sptfy.in',
+			utm_view: 10 - i
+		}));
 
+		const mockFetch = createMockFetch(10, 20, many, many);
 		const response = await GET({ fetch: mockFetch, setHeaders: vi.fn() });
 		const data = await response.json();
 
-		expect(data).not.toHaveProperty('recent');
+		expect(data.top).toHaveLength(4);
+		expect(data.recent).toHaveLength(4);
 	});
 
 	it('handles empty state gracefully', async () => {
-		const mockFetch = createMockFetch(0, 0, []);
+		const mockFetch = createMockFetch(0, 0, [], []);
 
 		const response = await GET({ fetch: mockFetch, setHeaders: vi.fn() });
 		const data = await response.json();
@@ -74,6 +97,7 @@ describe('GET /api/home-data', () => {
 		expect(data.totalLinkCreated).toBe(0);
 		expect(data.totalClicks).toBe(0);
 		expect(data.top).toHaveLength(0);
+		expect(data.recent).toHaveLength(0);
 	});
 
 	it('throws 502 on PocketBase failure', async () => {
@@ -83,14 +107,14 @@ describe('GET /api/home-data', () => {
 		}).rejects.toThrow();
 	});
 
-	it('sets cache headers', async () => {
+	it('sets edge cache headers', async () => {
 		const setHeaders = vi.fn();
-		const mockFetch = createMockFetch(0, 0, []);
+		const mockFetch = createMockFetch(0, 0, [], []);
 
 		await GET({ fetch: mockFetch, setHeaders });
 
 		expect(setHeaders).toHaveBeenCalledWith({
-			'Cache-Control': expect.stringContaining('max-age=86400')
+			'Cache-Control': expect.stringContaining('s-maxage=3600')
 		});
 	});
 });

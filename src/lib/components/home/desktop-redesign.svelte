@@ -14,6 +14,8 @@
 	let {
 		totalLinkCreated,
 		totalClicks,
+		statsLoading = false,
+		onFirstInput = () => {},
 		qrDomain,
 		shortIdDisplay,
 		qrUrl,
@@ -68,8 +70,10 @@
 		handleLatestUpdateClick = () => {}
 	} = $props();
 
-	let linkCount = $derived(totalLinkCreated ? formatNumber(totalLinkCreated) : '65.7k');
-	let clickCount = $derived(totalClicks ? formatNumber(totalClicks) : '1.2m');
+	let linkCount = $derived(
+		typeof totalLinkCreated === 'number' ? formatNumber(totalLinkCreated) : '—'
+	);
+	let clickCount = $derived(typeof totalClicks === 'number' ? formatNumber(totalClicks) : '—');
 	let versionText = $derived(`v${String(appVersion).replace(/^v/, '')}`);
 
 	function onFormSubmit(event) {
@@ -92,13 +96,21 @@
 				class="rd-squircle rd-shadow-lift absolute left-12 top-16 flex h-6 min-w-20 rotate-[6deg] items-center justify-center gap-1 rounded-full bg-rd-yellow px-2.5 text-xs font-semibold text-rd-on-accent"
 			>
 				<iconify-icon icon="lucide:link" width="14"></iconify-icon>
-				<span>{linkCount}</span>
+				{#if statsLoading}
+					<span class="inline-block h-2.5 w-8 animate-pulse rounded bg-rd-on-accent/25"></span>
+				{:else}
+					<span>{linkCount}</span>
+				{/if}
 			</div>
 			<div
 				class="rd-squircle rd-shadow-lift absolute right-12 top-16 flex h-6 min-w-20 rotate-[-4deg] items-center justify-center gap-1 rounded-full bg-rd-yellow px-2.5 text-xs font-semibold text-rd-on-accent"
 			>
 				<iconify-icon icon="lucide:pointer" width="14"></iconify-icon>
-				<span>{clickCount}</span>
+				{#if statsLoading}
+					<span class="inline-block h-2.5 w-8 animate-pulse rounded bg-rd-on-accent/25"></span>
+				{:else}
+					<span>{clickCount}</span>
+				{/if}
 			</div>
 		</header>
 
@@ -181,6 +193,8 @@
 					<div class="has-[input:focus]:rd-shadow-focus flex items-center rounded-2xl">
 						<input
 							onpaste={handleInputOnPaste}
+							onfocus={onFirstInput}
+							oninput={onFirstInput}
 							id="url-desktop-redesign"
 							type="url"
 							placeholder={isExpandingUrl
