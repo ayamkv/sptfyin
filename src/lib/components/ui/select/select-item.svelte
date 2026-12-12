@@ -7,7 +7,7 @@
 		value,
 		label = undefined,
 		disabled = undefined,
-		children,
+		children: itemChildren,
 		...rest
 	} = $props();
 </script>
@@ -28,8 +28,8 @@
 				<Check class="h-4 w-4" />
 			{/if}
 		</span>
-		{@render rest.children?.()}
-		{#if !rest.children}
+		{@render itemChildren?.()}
+		{#if !itemChildren}
 			{label || value}
 		{/if}
 	{/snippet}

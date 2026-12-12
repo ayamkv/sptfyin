@@ -3,7 +3,7 @@ import { isMaintenanceActive } from '$lib/maintenance';
 import { getRedirectKv, resolveRedirectFromKv } from '$lib/server/redirect-kv';
 
 const LINK_NOT_FOUND_MESSAGE =
-	'Link does not exist, but may be available in the future. <br>yeehaw 🔍🤠';
+	'Link does not exist, but may be available in the future.\nyeehaw 🔍🤠';
 
 const BOT_USER_AGENT_REGEX =
 	/\b(?:googlebot|bingbot|duckduckbot|baiduspider|yandexbot|slurp|mediapartners-google|facebookexternalhit|facebot|twitterbot|telegrambot|whatsapp|discordbot|slackbot|linkedinbot|applebot|pinterestbot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|crawler|spider|headlesschrome|phantomjs|lighthouse|curl|wget|python-requests|node-fetch|undici|axios|okhttp|go-http-client|libwww-perl|google-safety|google-firebase|dataminr|dub\.co|siteinfo)\b/i;

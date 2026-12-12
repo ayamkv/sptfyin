@@ -2,7 +2,7 @@ import { dev } from '$app/environment';
 import { error } from '@sveltejs/kit';
 
 const LINK_NOT_FOUND_MESSAGE =
-	'Link does not exist, but may be available in the future. <br>yeehaw 🔍🤠';
+	'Link does not exist, but may be available in the future.\nyeehaw 🔍🤠';
 
 const MOCK_ANALYTICS = [
 	{
