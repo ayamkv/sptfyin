@@ -20,6 +20,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { Label } from '$lib/components/ui/label';
 	import { MediaQuery } from 'svelte/reactivity';
+	import SpotifyPlaylistImportDialog from '$lib/components/dash/spotify-playlist-import-dialog.svelte';
 
 	// Create responsive breakpoint
 	const isDesktop = new MediaQuery('(min-width: 768px)');
@@ -44,6 +45,7 @@
 	let turnstileToken = $state('');
 	let reset = $state();
 	let createDialogOpen = $state(false);
+	let playlistImportOpen = $state(false);
 	let loading = $state(false);
 	let maintenanceNow = $state(Date.now());
 	let maintenanceActive = $derived(isMaintenanceActive(maintenanceNow));
@@ -1303,7 +1305,24 @@
 			toast.error(`Failed to update link: ${error.message}`);
 		}
 	}
+	function handlePlaylistsCreated(createdLinks) {
+		if (!Array.isArray(createdLinks) || createdLinks.length === 0) return;
+		items = [...createdLinks, ...items];
+		totalItems += createdLinks.length;
+		for (const item of createdLinks) {
+			if (item.from && item.id) {
+				fetchUrlPreview(item.from, false, item.id);
+			}
+		}
+	}
 </script>
+
+<SpotifyPlaylistImportDialog
+	bind:open={playlistImportOpen}
+	defaultSpotifyId={user?.spotify_id || ''}
+	disabled={maintenanceActive}
+	onCreated={handlePlaylistsCreated}
+/>
 
 <!-- Error Dialog (copied from main page) -->
 <AlertDialog.Root bind:open={isError}>
@@ -1613,6 +1632,16 @@ bg-background/40 pb-16 sm:pb-0 md:max-h-[96vh] md:min-h-[96vh] md:rounded-xl md:
 					</Button>
 					<Button variant="outline" onclick={refreshLinks} class="gap-2">
 						<iconify-icon icon="lucide:refresh-cw" width="16"></iconify-icon>
+					</Button>
+					<Button
+						variant="outline"
+						onclick={() => (playlistImportOpen = true)}
+						class="gap-2"
+						title="Import Spotify playlists"
+						disabled={maintenanceActive}
+					>
+						<iconify-icon icon="lucide:list-music" width="16"></iconify-icon>
+						<span class="hidden lg:inline">Import playlists</span>
 					</Button>
 					<Button
 						onclick={() => (createDialogOpen = true)}
