@@ -170,10 +170,10 @@
 					<iconify-icon icon={errorIcon} class="m-auto block text-center" width="120" alt="emoji"
 					></iconify-icon>
 				</div>
-				<AlertDialog.Title class="text-center">{@html alertDialogTitle}</AlertDialog.Title>
+				<AlertDialog.Title class="text-center">{alertDialogTitle}</AlertDialog.Title>
 
-				<AlertDialog.Description>
-					{@html alertDialogDescription}
+				<AlertDialog.Description class="whitespace-pre-line">
+					{alertDialogDescription}
 				</AlertDialog.Description>
 			</AlertDialog.Header>
 			<AlertDialog.Footer>
@@ -235,7 +235,7 @@
 					TOAST <Button
 						class="mt-2 pt-1"
 						variant="secondary"
-						on:click={() => (debugToastVisible = !debugToastVisible)}
+						onclick={() => (debugToastVisible = !debugToastVisible)}
 					>
 						{debugToastVisible ? 'Hide' : 'Show'} Toast
 					</Button>
@@ -243,12 +243,12 @@
 
 				<div class="flex flex-col items-center justify-center">
 					{#if debugToastVisible}
-						{#each toastGroups as group}
+						{#each toastGroups as group (group.title)}
 							<div class="mt-1">
 								<h4 class="text-md">{group.title}</h4>
-								{#each group.buttons as btn}
+								{#each group.buttons as btn (btn.label)}
 									<div class="mx-1 inline-block">
-										<Button class={btn.class} on:click={btn.onClick}>
+										<Button class={btn.class} onclick={btn.onClick}>
 											{btn.label}
 										</Button>
 									</div>
@@ -371,7 +371,7 @@
 													<div in:scaleWithEase>
 														<Button
 															variant="default"
-															on:click={(event) => {
+															onclick={(event) => {
 																qrDrawerOpen = false;
 																event.preventDefault();
 																async function downloadQRCode() {

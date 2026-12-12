@@ -17,5 +17,4 @@
 	bind:value
 	{readonly}
 	{...rest}
-	{...rest}
 />

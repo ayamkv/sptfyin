@@ -7,14 +7,21 @@
 
 	let records = $state([]);
 	let itemsPerPage = 10;
+	let loadPromise = $state(fetchData());
 
 	async function fetchData() {
 		try {
 			const response = await getTopLinks(itemsPerPage, 1);
 			records = response.items;
+			return records;
 		} catch (error) {
-			console.error(error);
+			console.error('[Top Links] Failed to load leaderboard:', error);
+			throw error;
 		}
+	}
+
+	function retryFetch() {
+		loadPromise = fetchData();
 	}
 
 	function getRankDisplay(index) {
@@ -45,9 +52,9 @@
 				</div>
 			</Card.Header>
 			<Card.Content class="">
-				{#await fetchData()}
+				{#await loadPromise}
 					<div class="space-y-4">
-						{#each Array(10) as _}
+						{#each Array(10) as _, idx (idx)}
 							<div class="flex items-center justify-between border-b py-2 last:border-0">
 								<div class="mr-4 flex min-w-0 flex-1 items-center gap-3">
 									<div class="w-8"><Skeleton class="h-4" /></div>
@@ -63,7 +70,7 @@
 				{:then}
 					<div class="space-y-4">
 						{#if records.length > 0}
-							{#each records as item, i}
+							{#each records as item, i (item.id || item.id_url || i)}
 								<div class="flex items-center justify-between border-b py-1 last:border-0">
 									<div class="mr-4 flex min-w-0 flex-1 items-center gap-3">
 										<span class="w-8 text-center font-semibold">{getRankDisplay(i)}</span>
@@ -93,8 +100,17 @@
 							<p class="py-8 text-center text-muted-foreground">No links with clicks yet.</p>
 						{/if}
 					</div>
-				{:catch error}
-					<p class="py-4 text-center text-red-500">Failed to load top links.</p>
+				{:catch}
+					<div class="space-y-3 py-6 text-center">
+						<p class="text-sm text-error">Failed to load top links.</p>
+						<button
+							type="button"
+							onclick={retryFetch}
+							class="rd-squircle rd-shadow-raised hover:rd-shadow-inset rounded-xl border border-secondary/20 bg-secondary/20 px-4 py-2 text-xs font-semibold text-secondary-foreground"
+						>
+							try again
+						</button>
+					</div>
 				{/await}
 			</Card.Content>
 		</Card.Root>

@@ -116,8 +116,13 @@ function extractUrlFromResponse(microlinkResponse, originalUrl) {
 }
 
 export async function POST({ request }) {
-	const body = await request.json();
-	const { url } = body;
+	let body;
+	try {
+		body = await request.json();
+	} catch {
+		throw error(400, 'Invalid JSON body');
+	}
+	const { url } = body || {};
 
 	if (!url) {
 		throw error(400, 'url is required');

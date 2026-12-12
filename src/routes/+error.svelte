@@ -12,5 +12,5 @@
 		width="600"
 		height="400"
 	/>
-	<p class="text-lg">{@html page.error.message}</p>
+	<p class="whitespace-pre-line text-lg">{page.error?.message || 'Something went wrong.'}</p>
 </div>
