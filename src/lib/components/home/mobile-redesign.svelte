@@ -14,6 +14,8 @@
 	let {
 		totalLinkCreated,
 		totalClicks,
+		statsLoading = false,
+		onFirstInput = () => {},
 		qrDomain,
 		shortIdDisplay,
 		qrUrl,
@@ -68,8 +70,10 @@
 		handleLatestUpdateClick = () => {}
 	} = $props();
 
-	let linkCount = $derived(totalLinkCreated ? formatNumber(totalLinkCreated) : '65.7k');
-	let clickCount = $derived(totalClicks ? formatNumber(totalClicks) : '1.2m');
+	let linkCount = $derived(
+		typeof totalLinkCreated === 'number' ? formatNumber(totalLinkCreated) : '—'
+	);
+	let clickCount = $derived(typeof totalClicks === 'number' ? formatNumber(totalClicks) : '—');
 	let versionText = $derived(`v${String(appVersion).replace(/^v/, '')}`);
 
 	let statPills = $derived([
@@ -165,7 +169,11 @@
 						{#if pill.icon}
 							<iconify-icon icon={pill.icon} width={pill.iconW}></iconify-icon>
 						{/if}
-						<span>{pill.text}</span>
+						{#if pill.icon && statsLoading}
+							<span class="inline-block h-2 w-6 animate-pulse rounded bg-rd-on-accent/25"></span>
+						{:else}
+							<span>{pill.text}</span>
+						{/if}
 					</div>
 				{/each}
 
@@ -229,6 +237,8 @@
 							<div class="flex-1">
 								<input
 									onpaste={handleInputOnPaste}
+									onfocus={onFirstInput}
+									oninput={onFirstInput}
 									id="url-mobile"
 									type="url"
 									placeholder={isExpandingUrl

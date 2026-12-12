@@ -5,11 +5,10 @@
 	import { toast } from 'svelte-sonner';
 	import 'iconify-icon';
 
-	import { generateRandomURL, getRecentRecords, isSlugAvailable } from '$lib/pocketbase';
-	import { clearHomeDataCache, getHomeData } from '$lib/homeDataCache';
+	import { generateRandomURL, isSlugAvailable } from '$lib/pocketbase';
 	import { findUrl, isSpotifyShortLink, sanitizeCustomSlug } from '$lib/utils';
 	import { generateQrDataUrl } from '$lib/qr';
-	import { isMaintenanceActive } from '$lib/maintenance';
+	import { getNextMaintenanceTransitionMs, isMaintenanceActive } from '$lib/maintenance';
 	import { isReservedRootSlug } from '$lib/reserved-slugs';
 	import {
 		APP_VERSION,
@@ -24,6 +23,10 @@
 	import MobileHomeRedesign from '$lib/components/home/mobile-redesign.svelte';
 	import HomeErrorDialog from '$lib/components/home/home-error-dialog.svelte';
 
+	const { data } = $props();
+	const getInitialHomeData = () => data?.homeData ?? null;
+	const getInitialHomeLoaded = () => Boolean(data?.homeDataLoaded);
+
 	let visible = $state(false);
 	let customizeExpanded = $state(false);
 	let customShortId = $state('');
@@ -31,13 +34,14 @@
 	let turnstileStatus = $state('pending'); // 'pending' | 'verifying' | 'verified' | 'error' | 'expired'
 	let footerHeight = $state(0);
 	let cornerSize = $derived(footerHeight / 2);
-	let records = $state([]);
+	let records = $state(getInitialHomeData()?.recent ?? []);
 	let ownedLinks = $state([]);
-	let topRecords = $state([]);
+	let topRecords = $state(getInitialHomeData()?.top ?? []);
 	let activeTab = $state('recent');
 	let loading = $state(false);
-	let recentLoading = $state(true);
-	let topLoading = $state(false);
+	let recentLoading = $state(!getInitialHomeLoaded());
+	let topLoading = $state(!getInitialHomeLoaded());
+	let statsLoading = $state(!getInitialHomeLoaded());
 	let ownedLinksLoading = $state(false);
 	let deletingOwnedLinkId = $state('');
 	let pendingDeleteLink = $state(null);
@@ -47,6 +51,7 @@
 	let turnstileKey = import.meta.env.VITE_CF_SITE_KEY;
 	let reset = $state();
 	let preGeneratedUrlId = $state();
+	let preGeneratedSlugPromise = null;
 	let lastCreatedShortId = $state();
 	let maintenanceNow = $state(Date.now());
 	let maintenanceActive = $derived(isMaintenanceActive(maintenanceNow));
@@ -106,8 +111,31 @@
 		inputText === null || inputText === '' || inputText === undefined
 	);
 
-	let totalLinkCreated = $state();
-	let totalClicks = $state();
+	let totalLinkCreated = $state(getInitialHomeData()?.totalLinkCreated ?? null);
+	let totalClicks = $state(getInitialHomeData()?.totalClicks ?? null);
+
+	function ensurePreGeneratedSlug() {
+		if (preGeneratedUrlId) return Promise.resolve(preGeneratedUrlId);
+		if (!preGeneratedSlugPromise) {
+			preGeneratedSlugPromise = generateRandomURL()
+				.then((id) => {
+					preGeneratedUrlId = id;
+					return id;
+				})
+				.finally(() => {
+					preGeneratedSlugPromise = null;
+				});
+		}
+		return preGeneratedSlugPromise;
+	}
+
+	function handleFirstInput() {
+		if (!preGeneratedUrlId && !preGeneratedSlugPromise) {
+			void ensurePreGeneratedSlug().catch((err) => {
+				console.error('[Home] Failed to pre-generate slug:', err);
+			});
+		}
+	}
 
 	function showErrorDialog({
 		title,
@@ -127,18 +155,23 @@
 	async function loadHomeData() {
 		recentLoading = true;
 		topLoading = true;
+		statsLoading = true;
 		try {
-			const [cachedData, recentResponse] = await Promise.all([getHomeData(), getRecentRecords()]);
-			topRecords = cachedData.top || [];
-			totalLinkCreated = cachedData.totalLinkCreated;
-			totalClicks = cachedData.totalClicks;
-			records = recentResponse.items;
+			const response = await fetch('/api/home-data');
+			if (!response.ok) {
+				throw new Error(`Failed to fetch home data: ${response.status}`);
+			}
+			const homeData = await response.json();
+			topRecords = homeData.top || [];
+			records = homeData.recent || [];
+			totalLinkCreated = homeData.totalLinkCreated ?? null;
+			totalClicks = homeData.totalClicks ?? null;
 		} catch (err) {
 			console.error(err);
-			errorMessage = 'An error occurred while fetching data.';
 		} finally {
 			recentLoading = false;
 			topLoading = false;
+			statsLoading = false;
 		}
 	}
 
@@ -151,8 +184,8 @@
 				return;
 			}
 
-			const data = await response.json();
-			ownedLinks = data.items || [];
+			const payload = await response.json();
+			ownedLinks = payload.items || [];
 		} catch (err) {
 			console.error('[Home] Failed to load owned links:', err);
 			ownedLinks = [];
@@ -161,9 +194,12 @@
 		}
 	}
 
-	onMount(async () => {
-		preGeneratedUrlId = await generateRandomURL();
-		await Promise.all([loadHomeData(), loadOwnedLinks()]);
+	onMount(() => {
+		const tasks = [loadOwnedLinks()];
+		if (!getInitialHomeLoaded()) {
+			tasks.push(loadHomeData());
+		}
+		void Promise.all(tasks);
 	});
 
 	onMount(() => {
@@ -196,11 +232,27 @@
 	}
 
 	onMount(() => {
-		const interval = setInterval(() => {
-			maintenanceNow = Date.now();
-		}, 1000);
+		const MAX_TIMEOUT_MS = 2_147_483_647;
+		let timeoutId;
 
-		return () => clearInterval(interval);
+		const scheduleNextTransition = () => {
+			const delay = getNextMaintenanceTransitionMs(Date.now());
+			if (delay === null) return;
+
+			timeoutId = setTimeout(
+				() => {
+					maintenanceNow = Date.now();
+					scheduleNextTransition();
+				},
+				Math.min(delay + 50, MAX_TIMEOUT_MS)
+			);
+		};
+
+		scheduleNextTransition();
+
+		return () => {
+			if (timeoutId) clearTimeout(timeoutId);
+		};
 	});
 
 	/**
@@ -253,6 +305,7 @@
 
 	async function applyPastedText(rawText) {
 		if (isExpandingUrl) return;
+		handleFirstInput();
 
 		const extractedUrl = findUrl(rawText);
 		if (!extractedUrl) {
@@ -457,8 +510,18 @@
 		let url_id = finalCustomShortId;
 
 		if (!finalCustomShortId) {
-			url_id = preGeneratedUrlId;
-			preGeneratedUrlId = await generateRandomURL();
+			try {
+				url_id = preGeneratedUrlId || (await ensurePreGeneratedSlug());
+				preGeneratedUrlId = undefined;
+			} catch (err) {
+				console.error('[Home] Failed to generate random slug:', err);
+				showErrorDialog({
+					title: strings.ErrorCreateRecordTitle,
+					description: strings.ErrorCreateRecordDesc
+				});
+				loading = false;
+				return;
+			}
 		}
 		inputText = cleanedInputUrl;
 		let dataForm = {
@@ -502,9 +565,8 @@
 				created: new Date().toISOString(),
 				subdomain: selected
 			};
-			records = [newRecord, ...records].slice(0, 2);
+			records = [newRecord, ...records].slice(0, 4);
 			totalLinkCreated = (totalLinkCreated || 0) + 1;
-			clearHomeDataCache();
 
 			toast.promise(promise, {
 				class: 'my-toast',
@@ -671,6 +733,8 @@
 	<MobileHomeRedesign
 		{totalLinkCreated}
 		{totalClicks}
+		{statsLoading}
+		onFirstInput={handleFirstInput}
 		{qrDomain}
 		{shortIdDisplay}
 		{qrUrl}
@@ -731,6 +795,8 @@
 		<DesktopHomeRedesign
 			{totalLinkCreated}
 			{totalClicks}
+			{statsLoading}
+			onFirstInput={handleFirstInput}
 			{qrDomain}
 			{shortIdDisplay}
 			{qrUrl}
