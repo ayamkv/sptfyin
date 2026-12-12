@@ -37,7 +37,7 @@ routerAdd('GET', '/api/admin/stats', (e) => {
 	const isAllTime = rangeDays === 0;
 	const forceRefresh = query.get('refresh') === '1' || query.get('refresh') === 'true';
 
-	const cacheKey = 'admin_stats_v1_' + rangeDays;
+	const cacheKey = 'admin_stats_v2_' + rangeDays;
 	const cacheTtlMs = isAllTime ? 15 * 60 * 1000 : 5 * 60 * 1000;
 
 	if (!forceRefresh) {
@@ -269,6 +269,64 @@ routerAdd('GET', '/api/admin/stats', (e) => {
 	}
 
 	// ------------------------------------------------------------------
+	// 7b. Content type breakdown (Spotify track/playlist/album/artist/show/episode)
+	// ------------------------------------------------------------------
+	const contentTypeBreakdown = arrayOf(new DynamicModel({ key: '', count: 0 }));
+	const contentTypeCaseExpr =
+		'CASE ' +
+		"WHEN \"from\" LIKE '%/track/%' THEN 'track' " +
+		"WHEN \"from\" LIKE '%/playlist/%' THEN 'playlist' " +
+		"WHEN \"from\" LIKE '%/album/%' THEN 'album' " +
+		"WHEN \"from\" LIKE '%/artist/%' THEN 'artist' " +
+		"WHEN \"from\" LIKE '%/show/%' THEN 'show' " +
+		"WHEN \"from\" LIKE '%/episode/%' THEN 'episode' " +
+		"WHEN \"from\" LIKE '%/user/%' THEN 'user' " +
+		"ELSE 'other' " +
+		'END';
+
+	if (isAllTime) {
+		$app
+			.db()
+			.newQuery(
+				'SELECT ' +
+					contentTypeCaseExpr +
+					' AS key, COUNT(*) AS count ' +
+					'FROM random_short GROUP BY key ORDER BY count DESC'
+			)
+			.all(contentTypeBreakdown);
+	} else {
+		$app
+			.db()
+			.newQuery(
+				'SELECT ' +
+					contentTypeCaseExpr +
+					' AS key, COUNT(*) AS count ' +
+					'FROM random_short WHERE created >= {:since} ' +
+					'GROUP BY key ORDER BY count DESC'
+			)
+			.bind({ since: sinceISO })
+			.all(contentTypeBreakdown);
+	}
+
+	// ------------------------------------------------------------------
+	// 7c. User totals (all-time + signups in selected range)
+	// ------------------------------------------------------------------
+	const totalUsersResult = arrayOf(new DynamicModel({ count: 0 }));
+	$app.db().newQuery('SELECT COUNT(*) AS count FROM users').all(totalUsersResult);
+	const totalUsers = totalUsersResult.length > 0 ? totalUsersResult[0].count : 0;
+
+	let newUsersInRange = totalUsers;
+	if (!isAllTime) {
+		const newUsersResult = arrayOf(new DynamicModel({ count: 0 }));
+		$app
+			.db()
+			.newQuery('SELECT COUNT(*) AS count FROM users WHERE created >= {:since}')
+			.bind({ since: sinceISO })
+			.all(newUsersResult);
+		newUsersInRange = newUsersResult.length > 0 ? newUsersResult[0].count : 0;
+	}
+
+	// ------------------------------------------------------------------
 	// 8. Top links (by utm_view, all-time; uses idx_random_short_utm_view)
 	// ------------------------------------------------------------------
 	const topLinks = arrayOf(
@@ -380,7 +438,9 @@ routerAdd('GET', '/api/admin/stats', (e) => {
 			totalLinks: totalLinks,
 			linksCreatedInRange: linksCreatedInRange,
 			clicksInRange: clicksInRange,
-			avgClicksPerLink: avgClicksPerLink
+			avgClicksPerLink: avgClicksPerLink,
+			totalUsers: totalUsers,
+			newUsersInRange: newUsersInRange
 		},
 		series: {
 			linksByDay: buildFilledSeries(linksByBucket, rangeDays, sinceISO),
@@ -389,7 +449,8 @@ routerAdd('GET', '/api/admin/stats', (e) => {
 		breakdowns: {
 			countries: formatBreakdown(countryBreakdown),
 			browsers: formatBreakdown(browserBreakdown),
-			subdomains: formatBreakdown(subdomainBreakdown)
+			subdomains: formatBreakdown(subdomainBreakdown),
+			contentTypes: formatBreakdown(contentTypeBreakdown)
 		},
 		leaderboards: {
 			topLinks: formatTopLinks(topLinks),
