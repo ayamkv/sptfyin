@@ -1,4 +1,4 @@
-export const LONG_TERM_RESERVED_ROOT_SLUGS = ['api', '@'];
+export const LONG_TERM_RESERVED_ROOT_SLUGS = ['api', '@', 'u'];
 
 export const COOLDOWN_RESERVED_ROOT_SLUGS = [
 	'about',
