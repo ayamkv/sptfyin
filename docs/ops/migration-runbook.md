@@ -108,17 +108,33 @@ Mode behavior:
 
 ### 3.1 Degraded Behavior Matrix (Maintenance Active)
 
-| Route/Capability                                    | Behavior during maintenance                              |
-| --------------------------------------------------- | -------------------------------------------------------- |
-| `GET /[slug]` redirect reads                        | Stay online (cache/KV first, DB fallback when available) |
-| Redirect analytics writes (`analytics`, `utm_view`) | Disabled (skip writes)                                   |
-| `POST /api/links`                                   | `503` maintenance response                               |
-| `PATCH /api/links/:id`                              | `503` maintenance response                               |
-| `DELETE /api/links/:id`                             | `503` maintenance response                               |
+| Route/Capability                                    | Behavior during maintenance                                                                    |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET /[slug]` redirect reads                        | Stay online: PocketBase when healthy; sharded KV + delta overlay (`302`) if PocketBase is down |
+| Deleted/renamed slugs during outage                 | Return `404` via KV tombstone delta (`redirects:delta:<slug>`)                                 |
+| Uncached slugs during outage                        | Return `503` (never false `404`)                                                               |
+| Redirect analytics writes (`analytics`, `utm_view`) | Paused while maintenance is active or while serving from KV fallback (no replay queue)         |
+| `POST /api/links`                                   | `503` maintenance response                                                                     |
+| `PATCH /api/links/:id`                              | `503` maintenance response                                                                     |
+| `DELETE /api/links/:id` & `DELETE /api/links/bulk`  | `503` maintenance response                                                                     |
 
 Operational note:
 
+- When PocketBase is healthy, `GET /[slug]` uses **zero** KV reads and PocketBase remains the source of truth.
 - We intentionally accept a temporary analytics gap during maintenance windows.
+
+### 3.2 Sharded KV Redirect Fallback Setup & Pre-Maintenance Sync
+
+Before freezing PocketBase writes, ensure the Cloudflare Pages KV binding and latest snapshot are ready:
+
+1. **Cloudflare Pages KV binding:** Bind a KV namespace as `PB_REDIRECT_CACHE` in Cloudflare Pages → Settings → Functions → KV namespace bindings.
+2. **GitHub Actions secrets:** Set `CF_ACCOUNT_ID`, `CF_KV_NAMESPACE_ID`, and `CF_API_TOKEN` (Workers KV Storage:Edit).
+3. **Refresh snapshot before maintenance:** Trigger **Actions → Sync KV Redirect Snapshot → Run workflow** (or run `node scripts/sync-kv-redirects.mjs` locally; use `--dry-run` to preview counts).
+   - Writes 512 deterministic shards (`redirects:<version>:shard:000`–`511`) plus `redirects:manifest` (~513 KV writes total, well within the free tier).
+   - Creates, edits, renames, and deletes between snapshots automatically update per-slug delta/tombstone keys (`redirects:delta:<slug>`).
+4. **Verify fallback continuity during maintenance:**
+   - Test 3–5 known slugs (`curl -I https://sptfy.in/<slug>`) and confirm `302` redirects succeed while PocketBase is stopped.
+   - Confirm a recently deleted slug returns `404` and an unknown slug returns `503` while PocketBase is stopped.
 
 ---
 

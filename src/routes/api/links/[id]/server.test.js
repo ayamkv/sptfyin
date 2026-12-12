@@ -53,6 +53,40 @@ describe('PATCH /api/links/[id]', () => {
 
 		expect(locals.update).not.toHaveBeenCalled();
 	});
+
+	it('writes tombstone for old slug and delta for new slug on rename', async () => {
+		const kvPut = vi.fn(async () => {});
+		const waitUntil = vi.fn();
+		const locals = createLocals(
+			{ id: 'link_1', user: 'user_1', id_url: 'oldslug', from: 'https://open.spotify.com/track/1' },
+			'user_1'
+		);
+
+		const response = await PATCH({
+			locals,
+			params: { id: 'link_1' },
+			request: createRequest({
+				id_url: 'newslug',
+				from: 'https://open.spotify.com/track/2'
+			}),
+			platform: {
+				env: { PB_REDIRECT_CACHE: { put: kvPut } },
+				context: { waitUntil }
+			}
+		});
+
+		expect(response.status).toBe(200);
+		expect(kvPut).toHaveBeenCalledWith(
+			'redirects:delta:oldslug',
+			expect.stringContaining('"deleted":true'),
+			expect.any(Object)
+		);
+		expect(kvPut).toHaveBeenCalledWith(
+			'redirects:delta:newslug',
+			expect.stringContaining('https://open.spotify.com/track/2'),
+			expect.any(Object)
+		);
+	});
 });
 
 describe('DELETE /api/links/[id]', () => {

@@ -2,6 +2,7 @@ import { json, error } from '@sveltejs/kit';
 import { generateRandomURL } from '$lib/pocketbase';
 import { isMaintenanceActive, getMaintenanceState } from '$lib/maintenance';
 import { isReservedRootSlug } from '$lib/reserved-slugs';
+import { writeRedirectDelta } from '$lib/server/redirect-kv';
 import {
 	buildGuestOwnershipHeaders,
 	ensureGuestSession,
@@ -57,7 +58,7 @@ export async function GET({ locals, url, cookies }) {
 	});
 }
 
-export async function POST({ locals, request, cookies, url }) {
+export async function POST({ locals, request, cookies, url, platform }) {
 	// Check maintenance mode first
 	if (isMaintenanceActive()) {
 		const state = getMaintenanceState();
@@ -102,6 +103,8 @@ export async function POST({ locals, request, cookies, url }) {
 		const record = await locals.pb.collection('random_short').create(data, {
 			headers
 		});
+
+		writeRedirectDelta(platform, record.id_url || id_url, record.from || from);
 
 		delete record.guest_owner_hash;
 		delete record.guest_active;

@@ -1,8 +1,14 @@
 import { json, error } from '@sveltejs/kit';
+import { isMaintenanceActive, getMaintenanceState } from '$lib/maintenance';
+import { writeRedirectTombstone } from '$lib/server/redirect-kv';
 
 const MAX_BULK_DELETE = 5; // Free tier limit
 
-export async function DELETE({ locals, request }) {
+export async function DELETE({ locals, request, platform }) {
+	if (isMaintenanceActive()) {
+		const state = getMaintenanceState();
+		throw error(503, state.message || 'Service temporarily unavailable for maintenance');
+	}
 	if (!locals.user) throw error(401, 'Authentication required');
 
 	let body;
@@ -48,6 +54,9 @@ export async function DELETE({ locals, request }) {
 
 			// Delete the record
 			await locals.pb.collection('random_short').delete(id);
+			if (record?.id_url) {
+				writeRedirectTombstone(platform, record.id_url);
+			}
 			results.deleted.push(id);
 		} catch (e) {
 			console.error(`[API Bulk Delete] Failed to delete ${id}:`, e);
