@@ -1,5 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildRedirectSnapshot, deltaKey } from '$lib/server/redirect-kv.js';
 import { _isBot as isBot, load } from './+page.server.js';
+
+function createKvFromEntries(entries, extra = {}) {
+	const store = new Map(entries.map((e) => [e.key, e.value]));
+	for (const [k, v] of Object.entries(extra)) {
+		store.set(k, v);
+	}
+	return {
+		get: vi.fn(async (key, type) => {
+			const val = store.get(key);
+			if (val === undefined) return null;
+			return type === 'json' ? JSON.parse(val) : val;
+		})
+	};
+}
 
 function createRouteContext({ viewListGetList, analyticsCreate, randomShortUpdate } = {}) {
 	const viewListGetListMock = viewListGetList || vi.fn(async () => ({ items: [] }));
@@ -335,5 +350,134 @@ describe('GET /[slug] load', () => {
 			status: 302,
 			location: 'https://open.spotify.com/track/bbb'
 		});
+	});
+
+	it('never reads KV when PocketBase is healthy (even on 404)', async () => {
+		const { entries } = buildRedirectSnapshot(
+			[{ id_url: 'missing', from: 'https://open.spotify.com/track/stale' }],
+			{ version: 'v1', generatedAt: '2026-12-10T00:00:00.000Z' }
+		);
+		const kv = createKvFromEntries(entries);
+		const context = createRouteContext({
+			viewListGetList: vi.fn(async () => ({ items: [] }))
+		});
+
+		await expect(
+			load({
+				params: { slug: 'missing' },
+				request: createRequest('Mozilla/5.0'),
+				locals: context.locals,
+				platform: { env: { PB_REDIRECT_CACHE: kv } }
+			})
+		).rejects.toMatchObject({ status: 404 });
+
+		expect(kv.get).not.toHaveBeenCalled();
+	});
+
+	it('falls back to sharded KV snapshot on PocketBase outage (shard hit)', async () => {
+		const { entries } = buildRedirectSnapshot(
+			[{ id_url: 'cached-slug', from: 'https://open.spotify.com/track/from-shard' }],
+			{ version: 'v1', generatedAt: '2026-12-10T00:00:00.000Z' }
+		);
+		const kv = createKvFromEntries(entries);
+		const context = createRouteContext({
+			viewListGetList: vi.fn(async () => {
+				throw new Error('pocketbase down');
+			})
+		});
+
+		await expect(
+			load({
+				params: { slug: 'cached-slug' },
+				request: createRequest('Mozilla/5.0'),
+				locals: context.locals,
+				platform: { env: { PB_REDIRECT_CACHE: kv } }
+			})
+		).rejects.toMatchObject({
+			status: 302,
+			location: 'https://open.spotify.com/track/from-shard'
+		});
+
+		expect(context.analyticsCreate).not.toHaveBeenCalled();
+		expect(context.randomShortUpdate).not.toHaveBeenCalled();
+	});
+
+	it('falls back to newer delta overlay on PocketBase outage (delta hit)', async () => {
+		const { entries } = buildRedirectSnapshot(
+			[{ id_url: 'edited-slug', from: 'https://open.spotify.com/track/old' }],
+			{ version: 'v1', generatedAt: '2026-12-10T00:00:00.000Z' }
+		);
+		const kv = createKvFromEntries(entries, {
+			[deltaKey('edited-slug')]: JSON.stringify({
+				from: 'https://open.spotify.com/track/updated',
+				updatedAt: '2026-12-10T02:00:00.000Z'
+			})
+		});
+		const context = createRouteContext({
+			viewListGetList: vi.fn(async () => {
+				throw new Error('pocketbase down');
+			})
+		});
+
+		await expect(
+			load({
+				params: { slug: 'edited-slug' },
+				request: createRequest('Mozilla/5.0'),
+				locals: context.locals,
+				platform: { env: { PB_REDIRECT_CACHE: kv } }
+			})
+		).rejects.toMatchObject({
+			status: 302,
+			location: 'https://open.spotify.com/track/updated'
+		});
+	});
+
+	it('returns 404 on PocketBase outage when delta tombstone overrides stale shard', async () => {
+		const { entries } = buildRedirectSnapshot(
+			[{ id_url: 'removed-slug', from: 'https://open.spotify.com/track/stale' }],
+			{ version: 'v1', generatedAt: '2026-12-10T00:00:00.000Z' }
+		);
+		const kv = createKvFromEntries(entries, {
+			[deltaKey('removed-slug')]: JSON.stringify({
+				deleted: true,
+				updatedAt: '2026-12-10T02:00:00.000Z'
+			})
+		});
+		const context = createRouteContext({
+			viewListGetList: vi.fn(async () => {
+				throw new Error('pocketbase down');
+			})
+		});
+
+		await expect(
+			load({
+				params: { slug: 'removed-slug' },
+				request: createRequest('Mozilla/5.0'),
+				locals: context.locals,
+				platform: { env: { PB_REDIRECT_CACHE: kv } }
+			})
+		).rejects.toMatchObject({ status: 404 });
+	});
+
+	it('returns 503 on PocketBase outage when slug misses KV cache', async () => {
+		const { entries } = buildRedirectSnapshot([], {
+			version: 'v1',
+			generatedAt: '2026-12-10T00:00:00.000Z'
+		});
+		const kv = createKvFromEntries(entries);
+		const context = createRouteContext({
+			viewListGetList: vi.fn(async () => {
+				throw new Error('pocketbase down');
+			})
+		});
+
+		await expect(
+			load({
+				params: { slug: 'never-existed' },
+				request: createRequest('Mozilla/5.0'),
+				locals: context.locals,
+				platform: { env: { PB_REDIRECT_CACHE: kv } }
+			})
+		).rejects.toMatchObject({ status: 503 });
 	});
 });

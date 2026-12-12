@@ -1,4 +1,6 @@
 import { redirect, error } from '@sveltejs/kit';
+import { isMaintenanceActive } from '$lib/maintenance';
+import { getRedirectKv, resolveRedirectFromKv } from '$lib/server/redirect-kv';
 
 const LINK_NOT_FOUND_MESSAGE =
 	'Link does not exist, but may be available in the future. <br>yeehaw 🔍🤠';
@@ -24,6 +26,17 @@ export const load = async ({ params, request, locals, platform }) => {
 
 		record = data?.items?.[0];
 	} catch {
+		// PocketBase lookup failed — fall back to sharded KV + delta overlay.
+		const kv = getRedirectKv(platform);
+		const fallback = await resolveRedirectFromKv(kv, slug);
+
+		if (fallback.status === 'hit') {
+			redirect(302, fallback.destination);
+		}
+		if (fallback.status === 'tombstone') {
+			throw error(404, LINK_NOT_FOUND_MESSAGE);
+		}
+
 		throw error(503, 'Link lookup is temporarily unavailable.');
 	}
 
@@ -37,7 +50,7 @@ export const load = async ({ params, request, locals, platform }) => {
 	const userAgent = request.headers.get('user-agent') || '';
 	const botRequest = _isBot(userAgent);
 
-	if (!botRequest) {
+	if (!botRequest && !isMaintenanceActive()) {
 		const cf_ipcountry = request.headers.get('CF-IPCountry');
 
 		// Best-effort parallel writes; never block or fail the redirect.
