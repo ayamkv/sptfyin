@@ -33,19 +33,16 @@
 		"prettier-plugin-tailwindcss": "^0.6.4",
 		"svelte": "^5.38.0",
 		"svelte-turnstile": "^0.7.1",
-		"sveltekit-superforms": "^2.15.1",
 		"tailwindcss": "^3.4.4",
 		"vite": "^6.3.0",
 		"vite-plugin-mkcert": "^1.10.1",
 		"vitest": "^3.1.2",
-		"wrangler": "^4.28.1",
-		"zod": "^3.23.8"
+		"wrangler": "^4.28.1"
 	},
 	"type": "module",
 	"dependencies": {
 		"@mori2003/jsimgui": "0.14.0",
 		"clsx": "^2.1.1",
-		"cors": "^2.8.5",
 		"d3-scale": "^4.0.2",
 		"d3-shape": "^3.2.0",
 		"formsnap": "^1.0.1",
@@ -55,7 +52,6 @@
 		"mode-watcher": "^0.3.1",
 		"nanoid": "^5.0.7",
 		"pocketbase": "^0.21.5",
-		"svelte-headless-table": "^0.18.3",
 		"svelte-sonner": "^0.3.27",
 		"tailwind-merge": "^2.3.0",
 		"tailwind-variants": "^0.2.1",

@@ -14,9 +14,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      cors:
-        specifier: ^2.8.5
-        version: 2.8.5
       d3-scale:
         specifier: ^4.0.2
         version: 4.0.2
@@ -44,9 +41,6 @@ importers:
       pocketbase:
         specifier: ^0.21.5
         version: 0.21.5
-      svelte-headless-table:
-        specifier: ^0.18.3
-        version: 0.18.3(svelte@5.38.0)
       svelte-sonner:
         specifier: ^0.3.27
         version: 0.3.27(svelte@5.38.0)
@@ -126,9 +120,6 @@ importers:
       svelte-turnstile:
         specifier: ^0.7.1
         version: 0.7.1(svelte@5.38.0)
-      sveltekit-superforms:
-        specifier: ^2.15.1
-        version: 2.15.1(@sveltejs/kit@2.27.3(@sveltejs/vite-plugin-svelte@6.1.1(svelte@5.38.0)(vite@6.3.0(@types/node@24.2.0)(jiti@1.21.6)(yaml@2.4.5)))(svelte@5.38.0)(vite@6.3.0(@types/node@24.2.0)(jiti@1.21.6)(yaml@2.4.5)))(svelte@5.38.0)
       tailwindcss:
         specifier: ^3.4.4
         version: 3.4.4
@@ -144,9 +135,6 @@ importers:
       wrangler:
         specifier: ^4.28.1
         version: 4.28.1(@cloudflare/workers-types@4.20250809.0)
-      zod:
-        specifier: ^3.23.8
-        version: 3.23.8
 
 packages:
 
@@ -1453,10 +1441,6 @@ packages:
     resolution: {integrity: sha512-9Kr/j4O16ISv8zBBhJoi4bXOYNTkFLOqSL3UDB0njXxCXNezjeyVrJyGOWtgfs/q2km1gwBcfH8q1yEGoMYunA==}
     engines: {node: '>=18'}
 
-  cors@2.8.5:
-    resolution: {integrity: sha512-KIHbLJqu73RGr/hnbrO9uBeixNGuvSQjul/jdFvS/KFSIH1hWVd1ng7zOHx+YrEfInLG7q4n6GHQ9cDtxv/P6g==}
-    engines: {node: '>= 0.10'}
-
   cross-spawn@7.0.3:
     resolution: {integrity: sha512-iRDPJKUPVEND7dHPO8rkbOnPpyDygcDFtWjpeWNCgy8WP2rXcxXL8TskReQl6OrB2G7+UJrags1q15Fudc7G6w==}
     engines: {node: '>= 8'}
@@ -2664,30 +2648,10 @@ packages:
       svelte:
         optional: true
 
-  svelte-headless-table@0.18.3:
-    resolution: {integrity: sha512-1zVnqXW0dvn6ZceYa94k+ziK+w5Dj9nlWYTQGXBv2JhM0resj9w7CWpclZK1TJwAALfEeH4InPBPO87L5fr+nQ==}
-    peerDependencies:
-      svelte: ^4.0.0
-
-  svelte-keyed@2.0.0:
-    resolution: {integrity: sha512-7TeEn+QbJC2OJrHiuM0T8vMBkms3DNpTE+Ir+NtnVBnBMA78aL4f1ft9t0Hn/pBbD/TnIXi4YfjFRAgtN+DZ5g==}
-    peerDependencies:
-      svelte: ^4.0.0
-
-  svelte-render@2.0.1:
-    resolution: {integrity: sha512-RpB0SurwXm4xhjvHHtjeqMmvd645FURb79GFOotScOSqnKK5vpqBgoBPGC0pp+E/eZgDSQ9rRAdn/+N4ys1mXQ==}
-    peerDependencies:
-      svelte: ^4.0.0
-
   svelte-sonner@0.3.27:
     resolution: {integrity: sha512-+PvbuePNTyTNCepCWqKcFeu+Lo27yYuwfSc7zJvrWjCRMJrWAmccPg3j7jO1W13QoN3TySXU5Trb956VBQiM5Q==}
     peerDependencies:
       svelte: ^3.0.0 || ^4.0.0 || ^5.0.0-next.1
-
-  svelte-subscribe@2.0.1:
-    resolution: {integrity: sha512-eKXIjLxB4C7eQWPqKEdxcGfNXm2g/qJ67zmEZK/GigCZMfrTR3m7DPY93R6MX+5uoqM1FRYxl8LZ1oy4URWi2A==}
-    peerDependencies:
-      svelte: ^4.0.0
 
   svelte-toolbelt@0.7.1:
     resolution: {integrity: sha512-HcBOcR17Vx9bjaOceUvxkY3nGmbBmCBBbuWLLEWO6jtmWH8f/QoWmbyUfQZrpDINH39en1b8mptfPQT9VKQ1xQ==}
@@ -2866,10 +2830,6 @@ packages:
   validator@13.12.0:
     resolution: {integrity: sha512-c1Q0mCiPlgdTVVVIJIrBuxNicYE+t/7oKeI9MWLj3fh/uq2Pxh/3eeWbVZ4OcGW1TUf53At0njHw5SMdA3tmMg==}
     engines: {node: '>= 0.10'}
-
-  vary@1.1.2:
-    resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
-    engines: {node: '>= 0.8'}
 
   vaul-svelte@0.3.2:
     resolution: {integrity: sha512-X4OGWttSTVUl417qGDsSFgOvIx24DoiMRY/jaP9z0v9FL8LQQJ0RQ1ZM0QpdyQPRlNd24ewjNQHh5EgYDtfNpw==}
@@ -4158,11 +4118,6 @@ snapshots:
 
   cookie@1.0.2: {}
 
-  cors@2.8.5:
-    dependencies:
-      object-assign: 4.1.1
-      vary: 1.1.2
-
   cross-spawn@7.0.3:
     dependencies:
       path-key: 3.1.1
@@ -5337,27 +5292,7 @@ snapshots:
     optionalDependencies:
       svelte: 5.38.0
 
-  svelte-headless-table@0.18.3(svelte@5.38.0):
-    dependencies:
-      svelte: 5.38.0
-      svelte-keyed: 2.0.0(svelte@5.38.0)
-      svelte-render: 2.0.1(svelte@5.38.0)
-      svelte-subscribe: 2.0.1(svelte@5.38.0)
-
-  svelte-keyed@2.0.0(svelte@5.38.0):
-    dependencies:
-      svelte: 5.38.0
-
-  svelte-render@2.0.1(svelte@5.38.0):
-    dependencies:
-      svelte: 5.38.0
-      svelte-subscribe: 2.0.1(svelte@5.38.0)
-
   svelte-sonner@0.3.27(svelte@5.38.0):
-    dependencies:
-      svelte: 5.38.0
-
-  svelte-subscribe@2.0.1(svelte@5.38.0):
     dependencies:
       svelte: 5.38.0
 
@@ -5584,8 +5519,6 @@ snapshots:
   validator@13.12.0:
     optional: true
 
-  vary@1.1.2: {}
-
   vaul-svelte@0.3.2(svelte@5.38.0):
     dependencies:
       bits-ui: 0.21.16(svelte@5.38.0)
@@ -5786,4 +5719,5 @@ snapshots:
 
   zod@3.22.3: {}
 
-  zod@3.23.8: {}
+  zod@3.23.8:
+    optional: true
