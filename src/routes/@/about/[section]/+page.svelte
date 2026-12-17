@@ -13,10 +13,8 @@
 	<title>{sectionMeta?.label ? `${sectionMeta.label} - sptfy.in` : 'about - sptfy.in'}</title>
 </svelte:head>
 
-<div class="container">
-	<div class="prose prose-gray mx-0 py-8 dark:prose-invert">
-		{#if Section}
-			<Section />
-		{/if}
-	</div>
+<div class="prose prose-sm prose-gray max-w-none dark:prose-invert sm:prose-base">
+	{#if Section}
+		<Section />
+	{/if}
 </div>
