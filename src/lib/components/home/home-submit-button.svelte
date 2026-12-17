@@ -1,5 +1,6 @@
 <script>
 	import { fly } from 'svelte/transition';
+	import { Loader, Scissors, Shield, ShieldCheck, ShieldQuestion } from 'lucide-svelte';
 
 	import { Button } from '$lib/components/ui/button';
 
@@ -30,12 +31,13 @@
 	<span class="flex w-[2.125rem] shrink-0 items-center justify-center">
 		{#if isValidating}
 			<span class="waverows-spinner shrink-0" aria-hidden="true"></span>
+		{:else if loading}
+			<Loader
+				class="h-[18px] w-[18px] shrink-0 animate-spin [transform-origin:center]"
+				aria-hidden="true"
+			/>
 		{:else}
-			<iconify-icon
-				icon={loading ? 'lucide:loader' : 'lucide:scissors'}
-				class="h-[18px] w-[18px] shrink-0 {loading ? 'animate-spin [transform-origin:center]' : ''}"
-				width="18"
-			></iconify-icon>
+			<Scissors class="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
 		{/if}
 	</span>
 	<span class="relative flex h-5 flex-1 items-center justify-center overflow-hidden">
@@ -55,12 +57,11 @@
 	>
 		{#if !loading}
 			{#if turnstileStatus === 'verified'}
-				<iconify-icon icon="lucide:shield-check" class="h-4 w-4 text-emerald-900"></iconify-icon>
+				<ShieldCheck class="h-4 w-4 text-emerald-900" aria-hidden="true" />
 			{:else if turnstileStatus === 'error' || turnstileStatus === 'expired'}
-				<iconify-icon icon="lucide:shield-question-mark" class="h-4 w-4 text-red-900"
-				></iconify-icon>
+				<ShieldQuestion class="h-4 w-4 text-red-900" aria-hidden="true" />
 			{:else}
-				<iconify-icon icon="lucide:shield" class="h-4 w-4 animate-pulse"></iconify-icon>
+				<Shield class="h-4 w-4 animate-pulse" aria-hidden="true" />
 			{/if}
 		{/if}
 	</div>

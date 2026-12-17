@@ -1,4 +1,5 @@
 <script>
+	import { ChevronDown } from 'lucide-svelte';
 	import { Input } from '$lib/components/ui/input';
 	import * as Select from '$lib/components/ui/select/index.js';
 
@@ -31,9 +32,6 @@
 </script>
 
 <div
-	role="button"
-	tabindex="0"
-	onkeydown={(e) => e.key === 'Enter' && toggleCustomize()}
 	class={[
 		'relative flex w-full items-center justify-between rounded-xl text-left text-foreground',
 		isMobile
@@ -44,30 +42,37 @@
 	{#if !customizeExpanded}
 		<button
 			type="button"
-			onclick={() => (customizeExpanded = true)}
-			class="absolute inset-0 z-10 cursor-pointer"
+			onclick={toggleCustomize}
+			aria-expanded="false"
 			aria-label="Expand customize options"
-		></button>
-	{/if}
-	<div class="relative flex h-full w-full items-center overflow-hidden">
-		<div
-			class="absolute inset-0 flex items-center transition-all duration-300 ease-out {customizeExpanded
-				? 'pointer-events-none -translate-x-full opacity-0'
-				: 'translate-x-0 opacity-100'}"
+			class="flex h-full w-full cursor-pointer items-center justify-between rounded-xl text-left text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary"
 		>
-			<span>customize</span>
-			<span class="ml-1 text-rd-muted">(optional)</span>
-		</div>
-		<div
-			class="absolute inset-0 flex items-center gap-2 transition-all duration-300 ease-out {customizeExpanded
-				? 'translate-x-0 opacity-100'
-				: 'pointer-events-none translate-x-full opacity-0'}"
-		>
+			<span class="flex items-center">
+				<span>customize</span>
+				<span class="ml-1 text-rd-muted">(optional)</span>
+			</span>
+			<span
+				class={[
+					'ml-2 flex shrink-0 items-center justify-center rounded-md',
+					isMobile ? 'h-6 w-6' : 'h-8 w-8'
+				]}
+			>
+				<ChevronDown
+					class={[
+						'text-foreground transition-transform duration-300',
+						isMobile ? 'size-3.5' : 'size-4'
+					]}
+					aria-hidden="true"
+				/>
+			</span>
+		</button>
+	{:else}
+		<div class="flex h-full min-w-0 flex-1 items-center gap-2">
 			<Select.Root type="single" name={selectName} bind:value={selected}>
 				<Select.Trigger
 					class={isMobile
-						? 'h-7 rounded-xl border-secondary/20 bg-rd-chip text-[0.625rem]'
-						: 'h-9 w-[10rem] rounded-xl border-secondary/20 bg-rd-chip text-xs'}
+						? 'h-7 w-[7.5rem] shrink-0 rounded-xl border-secondary/20 bg-rd-chip text-[0.625rem]'
+						: 'h-9 w-[10rem] shrink-0 rounded-xl border-secondary/20 bg-rd-chip text-xs'}
 				>
 					{selectedLabel || 'sptfy.in'}
 				</Select.Trigger>
@@ -94,31 +99,31 @@
 				oninput={(e) => updateCustomShortId(e.currentTarget.value)}
 				class={[
 					isMobile
-						? 'h-7 rounded-xl border-secondary/20 bg-rd-chip text-[0.625rem] text-foreground placeholder:text-rd-muted'
-						: 'h-9 flex-1 rounded-xl border-secondary/20 bg-rd-chip text-xs text-foreground placeholder:text-rd-muted',
+						? 'h-7 min-w-0 flex-1 rounded-xl border-secondary/20 bg-rd-chip text-[0.625rem] text-foreground placeholder:text-rd-muted'
+						: 'h-9 min-w-0 flex-1 rounded-xl border-secondary/20 bg-rd-chip text-xs text-foreground placeholder:text-rd-muted',
 					slugInputClass
 				]}
 			/>
 		</div>
-	</div>
-	<button
-		type="button"
-		onclick={toggleCustomize}
-		class={[
-			'z-20 ml-2 flex shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors',
-			isMobile ? 'h-6 w-6' : 'h-8 w-8'
-		]}
-		aria-label={customizeExpanded ? 'Collapse customize options' : 'Expand customize options'}
-	>
-		<iconify-icon
-			icon="lucide:chevron-down"
+		<button
+			type="button"
+			onclick={toggleCustomize}
+			aria-expanded="true"
+			aria-label="Collapse customize options"
 			class={[
-				'text-foreground transition-transform duration-300',
-				isMobile ? 'h-3.5 w-3.5' : 'h-4 w-4',
-				customizeExpanded ? 'rotate-180' : ''
+				'ml-2 flex shrink-0 cursor-pointer items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary',
+				isMobile ? 'h-6 w-6' : 'h-8 w-8'
 			]}
-		></iconify-icon>
-	</button>
+		>
+			<ChevronDown
+				class={[
+					'rotate-180 text-foreground transition-transform duration-300',
+					isMobile ? 'size-3.5' : 'size-4'
+				]}
+				aria-hidden="true"
+			/>
+		</button>
+	{/if}
 </div>
 
 {#if customizeExpanded && isCustomSlugProvided}

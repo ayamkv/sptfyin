@@ -1053,6 +1053,11 @@
 	}
 </script>
 
+<svelte:head>
+	<title>my links - sptfy.in</title>
+	<meta name="description" content="Manage your shortened Spotify links on sptfy.in." />
+</svelte:head>
+
 <SpotifyPlaylistImportDialog
 	bind:open={playlistImportOpen}
 	defaultSpotifyId={user?.spotify_id || ''}
@@ -1304,7 +1309,7 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-<div class="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-5 px-4 pb-24 pt-6 md:pb-12">
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3.5 py-5 sm:px-4 md:py-6">
 	<!-- Tactile User Header Panel -->
 	<header
 		class="rd-squircle rd-shadow-panel flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 lg:flex-row lg:items-center lg:justify-between"
@@ -1529,14 +1534,14 @@
 		{:else}
 			{#if viewMode === 'card'}
 				<!-- Card View -->
-				<div class="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+				<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
 					{#each displayedItems as item (item.id)}
 						{@const short = formatShortUrlParts(item)}
 						{@const preview = linkPreviews.get(item.id)}
 						{@const meta = getSpotifyTypeMeta(item.from)}
 						{@const qrUrl = generateQrDataUrl(short.href)}
 						<article
-							class="rd-squircle rd-shadow-inset relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-background/30 p-4 transition hover:border-primary/40 {editMode &&
+							class="rd-squircle rd-shadow-inset relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-border bg-background/30 p-4 transition hover:border-primary/40 {editMode &&
 							selectedItems.has(item.id)
 								? 'ring-2 ring-primary'
 								: ''}"
