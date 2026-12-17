@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { fetchSpotifyOembedBatch } from '$lib/server/spotify-oembed';
 
 function buildFallbackAvatar(seed) {
 	return `https://api.dicebear.com/9.x/glass/svg?seed=${encodeURIComponent(seed || 'user')}`;
@@ -65,6 +66,33 @@ export const load = async ({ params, locals, fetch, setHeaders }) => {
 			locals.user.username.toLowerCase() === profile.username.toLowerCase()
 	);
 
+	const rawLinks = Array.isArray(payload?.links) ? payload.links : [];
+	let oembedMap = new Map();
+	if (rawLinks.length > 0) {
+		try {
+			oembedMap = await fetchSpotifyOembedBatch(
+				rawLinks.map((link) => link.from),
+				fetch,
+				{ concurrency: 6, limit: 24 }
+			);
+		} catch (oembedErr) {
+			console.warn(
+				'[Public Profile] Spotify oEmbed batch failed:',
+				oembedErr?.message || oembedErr
+			);
+		}
+	}
+
+	const enrichedLinks = rawLinks.map((link) => {
+		const meta = oembedMap.get(link.from);
+		if (!meta) return link;
+		return {
+			...link,
+			metaTitle: meta.title || null,
+			metaImage: meta.thumbnailUrl || null
+		};
+	});
+
 	setHeaders({
 		'Cache-Control': 'public, max-age=60, s-maxage=300'
 	});
@@ -82,7 +110,7 @@ export const load = async ({ params, locals, fetch, setHeaders }) => {
 			totalLinks: Number(payload?.stats?.totalLinks || 0),
 			totalClicks: Number(payload?.stats?.totalClicks || 0)
 		},
-		links: Array.isArray(payload?.links) ? payload.links : [],
+		links: enrichedLinks,
 		isOwner
 	};
 };

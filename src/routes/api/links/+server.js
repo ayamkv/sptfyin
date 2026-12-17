@@ -10,9 +10,19 @@ import {
 	listOwnedGuestLinks
 } from '$lib/server/guest-links';
 
+const SORT_MAP = {
+	newest: '-created',
+	oldest: '+created',
+	clicks: '-utm_view,-created',
+	slug: '+id_url'
+};
+
 export async function GET({ locals, url, cookies }) {
-	const page = Number(url.searchParams.get('page') || 1);
-	const perPage = Math.min(Number(url.searchParams.get('perPage') || 20), 50);
+	const page = Math.max(1, Number(url.searchParams.get('page') || 1) || 1);
+	const perPage = Math.max(1, Math.min(Number(url.searchParams.get('perPage') || 20) || 20, 50));
+	const query = (url.searchParams.get('q') || '').trim().slice(0, 100);
+	const sortParam = (url.searchParams.get('sort') || 'newest').trim().toLowerCase();
+	const pbSort = SORT_MAP[sortParam] || SORT_MAP.newest;
 
 	if (!locals.user) {
 		const guestSecret = cookies.get('sptfyin_guest');
@@ -39,9 +49,16 @@ export async function GET({ locals, url, cookies }) {
 	// random_short's list rule lets a signed-in user read their own links.
 	let data;
 	try {
+		const filter = query
+			? locals.pb.filter('user = {:userId} && (id_url ~ {:q} || from ~ {:q} || subdomain ~ {:q})', {
+					userId: locals.user.id,
+					q: query
+				})
+			: locals.pb.filter('user = {:userId}', { userId: locals.user.id });
+
 		data = await locals.pb.collection('random_short').getList(page, perPage, {
-			sort: '-created',
-			filter: locals.pb.filter('user = {:userId}', { userId: locals.user.id }),
+			sort: pbSort,
+			filter,
 			fields: 'id,id_url,from,subdomain,utm_view,created,user'
 		});
 	} catch (e) {

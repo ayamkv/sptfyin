@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearSpotifyOembedCache } from '$lib/server/spotify-oembed';
 import { load } from './+page.server.js';
 
 describe('/u/[username] load', () => {
+	beforeEach(() => {
+		clearSpotifyOembedCache();
+	});
 	it('returns 404 for invalid usernames without calling PocketBase', async () => {
 		const fetchMock = vi.fn();
 		await expect(
@@ -64,6 +68,15 @@ describe('/u/[username] load', () => {
 					JSON.stringify({ avatarUrl: 'https://i.scdn.co/image/avatar', source: 'spotify' }),
 					{ status: 200, headers: { 'Content-Type': 'application/json' } }
 				)
+			)
+			.mockResolvedValueOnce(
+				new Response(
+					JSON.stringify({
+						title: 'Chill Vibes Playlist',
+						thumbnail_url: 'https://i.scdn.co/image/playlist-cover'
+					}),
+					{ status: 200, headers: { 'Content-Type': 'application/json' } }
+				)
 			);
 
 		const result = await load({
@@ -81,6 +94,8 @@ describe('/u/[username] load', () => {
 		expect(result.profile.isPro).toBe(false);
 		expect(result.stats).toEqual({ totalLinks: 2, totalClicks: 42 });
 		expect(result.links).toHaveLength(1);
+		expect(result.links[0].metaTitle).toBe('Chill Vibes Playlist');
+		expect(result.links[0].metaImage).toBe('https://i.scdn.co/image/playlist-cover');
 		expect(result.isOwner).toBe(true);
 		expect(setHeaders).toHaveBeenCalledWith({
 			'Cache-Control': 'public, max-age=60, s-maxage=300'

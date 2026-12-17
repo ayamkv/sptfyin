@@ -52,6 +52,9 @@
 			const parts = formatShortUrlParts(link);
 			return (
 				parts.display.toLowerCase().includes(q) ||
+				String(link.metaTitle || '')
+					.toLowerCase()
+					.includes(q) ||
 				String(link.from || '')
 					.toLowerCase()
 					.includes(q)
@@ -155,14 +158,15 @@
 							</span>
 						{/if}
 						{#if profile.spotifyId}
+							<span>·</span>
 							<a
 								href={`https://open.spotify.com/user/${encodeURIComponent(profile.spotifyId)}`}
 								target="_blank"
 								rel="noopener noreferrer"
-								class="rd-squircle rd-shadow-inset inline-flex items-center gap-1 rounded-full border border-border bg-background/30 px-2.5 py-0.5 text-[11px] font-semibold text-primary no-underline transition hover:bg-primary/10 hover:outline-none"
+								class="inline-flex items-center gap-1 font-semibold text-primary no-underline transition hover:underline hover:outline-none"
 							>
 								<iconify-icon icon="simple-icons:spotify" width="12"></iconify-icon>
-								<span>spotify profile</span>
+								<span>spotify</span>
 							</a>
 						{/if}
 					</div>
@@ -294,72 +298,90 @@
 					{@const meta = getSpotifyTypeMeta(link.from)}
 					{@const qrUrl = generateQrDataUrl(short.href)}
 					<article
-						class="rd-squircle rd-shadow-panel flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 transition hover:border-primary/40"
+						class="rd-squircle rd-shadow-panel flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 transition hover:border-secondary/60"
 					>
-						<div class="flex items-start justify-between gap-3">
+						<div class="flex items-center gap-3">
+							<div
+								class="rd-squircle rd-shadow-raised h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-rd-chip"
+							>
+								{#if link.metaImage}
+									<img
+										src={link.metaImage}
+										alt={link.metaTitle || short.slug}
+										class="h-full w-full object-cover"
+										loading="lazy"
+									/>
+								{:else}
+									<div class="flex h-full w-full items-center justify-center text-rd-muted">
+										<iconify-icon icon={meta.icon} width="20"></iconify-icon>
+									</div>
+								{/if}
+							</div>
+
 							<div class="min-w-0 flex-1">
-								<div class="flex items-center gap-2">
-									<span
-										class="rd-squircle inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold {meta.badge}"
-									>
-										<iconify-icon icon={meta.icon} width="11"></iconify-icon>
+								<p
+									class="truncate text-sm font-bold text-foreground"
+									title={link.metaTitle || short.slug}
+								>
+									{link.metaTitle || short.slug}
+								</p>
+								<div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-rd-muted">
+									<span class="inline-flex items-center gap-1 font-semibold text-primary">
+										<span class="inline-block h-1.5 w-1.5 rounded-full bg-primary"></span>
 										{meta.label}
 									</span>
 									{#if link.created}
-										<span class="text-[11px] text-rd-muted">
-											{localizeDate(link.created, true)}
-										</span>
+										<span>·</span>
+										<span class="tabular-nums">{localizeDate(link.created, true)}</span>
 									{/if}
 								</div>
-
-								<a
-									href={`/${encodeURIComponent(short.slug)}`}
-									target="_blank"
-									rel="noopener noreferrer"
-									class="mt-2 block truncate text-sm font-bold text-foreground no-underline hover:text-primary hover:outline-none"
-									title={short.display}
-								>
-									<span class="text-rd-muted">{short.host}/</span><span class="text-primary"
-										>{short.slug}</span
-									>
-								</a>
-
-								<p class="mt-1 truncate text-[11px] text-rd-muted" title={link.from}>
-									{link.from}
-								</p>
 							</div>
 
-							<span
-								class="rd-squircle rd-shadow-inset inline-flex shrink-0 items-center gap-1 rounded-xl border border-border bg-background/25 px-2.5 py-1 text-[11px] font-bold text-rd-ink-soft"
-								title="{link.utm_view || 0} clicks"
+							<a
+								href={`/${encodeURIComponent(short.slug)}/s`}
+								class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex shrink-0 items-center gap-1 rounded-lg bg-rd-chip px-2 py-1 text-[11px] font-bold tabular-nums text-rd-ink-soft no-underline transition hover:text-primary hover:outline-none"
+								title="{link.utm_view || 0} clicks — view analytics"
 							>
-								<iconify-icon icon="lucide:mouse-pointer-click" width="12"></iconify-icon>
+								<iconify-icon icon="lucide:bar-chart-2" width="12" class="text-primary"
+								></iconify-icon>
 								{link.utm_view ? formatNumber(link.utm_view) : '0'}
-							</span>
+							</a>
 						</div>
 
-						<div class="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+						<a
+							href={`/${encodeURIComponent(short.slug)}`}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="rd-shadow-inset block truncate rounded-xl bg-background/45 px-3 py-2 font-mono text-xs font-semibold text-foreground no-underline transition hover:text-primary hover:outline-none"
+							title={short.display}
+						>
+							<span class="text-rd-muted">{short.host}/</span><span class="text-primary"
+								>{short.slug}</span
+							>
+						</a>
+
+						<div class="flex items-center justify-between gap-2">
 							<div class="flex items-center gap-1.5">
 								<button
 									type="button"
 									onclick={() => copyText(short.href, 'copied!', short.display)}
-									class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 items-center gap-1.5 rounded-xl border border-secondary/20 bg-secondary/20 px-2.5 text-xs font-semibold text-secondary-foreground transition"
+									class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 w-8 items-center justify-center rounded-xl bg-rd-chip text-secondary-foreground transition hover:text-foreground"
 									aria-label="copy {short.display}"
+									title="Copy link"
 								>
-									<iconify-icon icon="lucide:copy" width="13"></iconify-icon>
-									<span>copy</span>
+									<iconify-icon icon="lucide:copy" width="14"></iconify-icon>
 								</button>
 
 								<QrDrawer
 									{qrUrl}
 									shortIdDisplay={short.slug}
 									iconWidth="15"
-									triggerClass="rd-squircle rd-shadow-raised hover:rd-shadow-inset h-8 w-8 rounded-xl border border-secondary/20 bg-secondary/20 p-0 text-secondary-foreground"
+									triggerClass="rd-squircle rd-shadow-raised hover:rd-shadow-inset h-8 w-8 rounded-xl bg-rd-chip p-0 text-secondary-foreground"
 								/>
 
 								<a
 									href={`/${encodeURIComponent(short.slug)}/s`}
-									class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 w-8 items-center justify-center rounded-xl border border-secondary/20 bg-secondary/20 text-secondary-foreground no-underline transition hover:outline-none"
+									class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 w-8 items-center justify-center rounded-xl bg-rd-chip text-secondary-foreground no-underline transition hover:text-primary hover:outline-none"
 									title="view link stats"
 									aria-label="view stats for {short.display}"
 								>
