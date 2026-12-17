@@ -24,13 +24,27 @@
 	const isCollapsed = true;
 	let currentPath = $derived($page.url.pathname);
 	let isActive = $derived.by(() => (routeLabel) => {
-		if (routeLabel === '/@/about/general' && currentPath.includes('/@/about/')) {
+		if (routeLabel === '/@/about/general' && currentPath.startsWith('/@/about/')) {
 			return true;
 		}
 		if (routeLabel === '/@/dash/links' && currentPath.startsWith('/@/dash/')) {
 			return true;
 		}
+		if (
+			routeLabel === '/@/login' &&
+			(currentPath === '/@/login' ||
+				currentPath === '/@/register' ||
+				currentPath === '/@/forgot-password')
+		) {
+			return true;
+		}
 		return routeLabel === currentPath;
+	});
+	let isMobileOnlyActive = $derived.by(() => (routeLabel) => {
+		if (routeLabel === '/@/recent' && currentPath === '/@/top') {
+			return true;
+		}
+		return false;
 	});
 	let routes = $derived([
 		{
@@ -158,13 +172,10 @@
 <MaintenanceToast />
 
 <Tooltip.Provider>
-	<div
-		class="scrollbar-gutter-stable fixed inset-0 flex
-    rounded-md bg-background/30 md:flex-row md:rounded-none"
-	>
+	<div class="fixed inset-0 flex flex-col bg-card md:flex-row">
 		<div
 			data-collapsed={isCollapsed}
-			class="group fixed bottom-[7px] left-1/2 z-50 flex h-[86px] w-[calc(100%-33px)] max-w-[369px] -translate-x-1/2 flex-col bg-transparent data-[collapsed=true]:py-0 sm:rounded-none md:static md:bottom-auto md:left-auto md:h-auto md:min-h-dvh md:w-24 md:max-w-none md:translate-x-0 md:bg-card md:shadow-none"
+			class="group z-50 order-last flex w-full shrink-0 flex-col bg-card px-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 data-[collapsed=true]:py-0 data-[collapsed=true]:pb-[max(0.5rem,env(safe-area-inset-bottom))] data-[collapsed=true]:pt-1 md:order-first md:h-full md:w-24 md:px-0 md:pb-0 md:pt-0 md:data-[collapsed=true]:py-0"
 		>
 			<!-- Logo (desktop only) -->
 			<a
@@ -176,25 +187,32 @@
 
 			<!-- Navigation -->
 			<nav
-				class="grid h-full grid-cols-5 items-center gap-2 pb-2 pt-1 md:h-auto md:grid-cols-none md:justify-items-center md:gap-2 md:px-2
+				class="mx-auto grid w-full max-w-[24rem] grid-cols-5 items-center gap-1.5 pb-1 pt-0.5 md:mx-0 md:h-auto md:max-w-none md:grid-cols-none md:justify-items-center md:gap-2 md:px-2 md:py-0
 						group-[[data-collapsed=true]]:md:justify-center"
 			>
 				{#each routes.filter((route) => route.visible) as route (route.label)}
+					{@const active = isActive(route.label)}
+					{@const mobileFallbackActive = isMobileOnlyActive(route.label)}
+					{@const isExternal = !route.label.startsWith('/')}
 					<Tooltip.Root openDelay={0}>
 						<Tooltip.Trigger>
 							{#snippet child({ props })}
 								<Button
 									{...props}
-									href={route.label.startsWith('/') ? resolve(route.label) : route.label}
+									href={isExternal ? route.label : resolve(route.label)}
+									target={isExternal ? '_blank' : undefined}
+									rel={isExternal ? 'noopener noreferrer' : undefined}
 									variant={route.variant}
 									size="icon"
-									class="h-[74px] w-full flex-col items-center justify-center gap-1 rounded-2xl px-0 text-foreground no-underline hover:bg-transparent hover:outline-primary md:h-20 md:w-20 md:gap-1 md:rounded-md
+									class="h-[68px] w-full flex-col items-center justify-center gap-1 rounded-2xl px-0 text-foreground no-underline hover:bg-transparent md:h-20 md:w-20 md:gap-1 md:rounded-md
 									{route.mobileVisible === false ? 'hidden md:flex' : 'flex'}
-									{isActive(route.label)
+									{active
 										? 'inverseShadow md:hover:highlight bg-background/60 md:text-foreground md:hover:bg-primary/90 md:hover:text-background'
-										: route.variant === 'default'
-											? 'md:highlightCard bg-transparent md:dark:bg-muted md:dark:text-muted-foreground md:dark:hover:bg-secondary/40'
-											: 'bg-transparent'}"
+										: mobileFallbackActive
+											? 'inverseShadow bg-background/60 md:bg-transparent md:shadow-none'
+											: route.variant === 'default'
+												? 'md:highlightCard bg-transparent md:dark:bg-muted md:dark:text-muted-foreground md:dark:hover:bg-secondary/40'
+												: 'bg-transparent'}"
 								>
 									{#if route.title === 'profile' && user}
 										<Avatar class="h-8 w-8">
@@ -212,12 +230,11 @@
 											{/if}
 										</Avatar>
 									{:else}
-										<route.icon class="size-8" aria-hidden="true" />
+										<route.icon class="size-7 md:size-8" aria-hidden="true" />
 									{/if}
 									<span
-										class="inline-block text-[10px] leading-tight no-underline md:text-xs md:leading-4 {isActive(
-											route.label
-										)
+										class="inline-block text-[10px] leading-tight no-underline md:text-xs md:leading-4 {active ||
+										mobileFallbackActive
 											? 'text-foreground'
 											: 'text-foreground/75'}">{route.title}</span
 									>
@@ -237,9 +254,15 @@
 			</nav>
 		</div>
 		<main
-			class="h-dvh max-w-full flex-1 overflow-y-auto overflow-x-hidden bg-card/95 selection:bg-primary selection:text-background sm:overflow-y-hidden md:py-4 md:pl-0 md:pr-4"
+			class="flex min-h-0 min-w-0 flex-1 flex-col bg-card px-3 pb-1.5 pt-3 selection:bg-primary selection:text-background md:py-4 md:pl-0 md:pr-4"
 		>
-			{@render children?.()}
+			<div
+				class="app-shell-frame rd-squircle relative min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden rounded-2xl border-2 border-border bg-background/50"
+			>
+				<div class="flex min-h-full w-full flex-col">
+					{@render children?.()}
+				</div>
+			</div>
 		</main>
 	</div>
 </Tooltip.Provider>

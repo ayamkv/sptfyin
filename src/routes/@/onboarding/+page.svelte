@@ -33,7 +33,11 @@
 	}
 </script>
 
-<div class="mt-0 flex flex-col items-center justify-center md:min-h-[80vh]">
+<svelte:head>
+	<title>choose username - sptfy.in</title>
+</svelte:head>
+
+<div class="flex min-h-full flex-1 flex-col items-center justify-center px-4 py-8">
 	<div class="logo mt-[2em] flex flex-col items-center justify-center">
 		<h1 class="ss03 font-jak-display text-2xl font-bold text-primary lg:block lg:text-6xl">
 			Sptfy.in

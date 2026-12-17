@@ -1,5 +1,6 @@
 <script>
 	import { toast } from 'svelte-sonner';
+	import { Download, QrCode } from 'lucide-svelte';
 
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -35,12 +36,17 @@
 	}
 </script>
 
+<Button
+	type="button"
+	variant="ghost"
+	class={triggerClass}
+	aria-label="open QR code"
+	onclick={() => (qrDrawerOpen = true)}
+>
+	<QrCode style={`width: ${iconWidth}px; height: ${iconWidth}px;`} aria-hidden="true" />
+</Button>
+
 <Drawer.Root shouldScaleBackground bind:open={qrDrawerOpen}>
-	<Drawer.Trigger>
-		<Button type="button" variant="ghost" class={triggerClass} aria-label="open QR code">
-			<iconify-icon icon="lucide:qr-code" width={iconWidth}></iconify-icon>
-		</Button>
-	</Drawer.Trigger>
 	<Drawer.Content>
 		<Drawer.Header>
 			<Drawer.Title class="my-2 text-center">QR Code</Drawer.Title>
@@ -74,13 +80,18 @@
 						}}
 						class={downloadButtonClass}
 					>
-						<iconify-icon icon="lucide:download" class="pr-5" width="15"></iconify-icon>
+						<Download class="mr-2 size-4" aria-hidden="true" />
 						<span>Download</span>
 					</Button>
 				{/if}
-				<Drawer.Close class="contents">
-					<Button variant="secondary" class={closeButtonClass}>Close</Button>
-				</Drawer.Close>
+				<Button
+					type="button"
+					variant="secondary"
+					onclick={() => (qrDrawerOpen = false)}
+					class={closeButtonClass}
+				>
+					Close
+				</Button>
 			</div>
 		</Drawer.Footer>
 	</Drawer.Content>

@@ -358,7 +358,7 @@
 	<meta name="description" content="Internal admin metrics and operations dashboard" />
 </svelte:head>
 
-<div class="container mx-auto flex min-h-[96vh] flex-col gap-5 px-4 pb-24 pt-6 md:pb-10">
+<div class="container mx-auto flex min-h-full flex-col gap-5 px-4 py-6 md:pb-10">
 	<!-- Header -->
 	<header
 		class="rd-squircle rd-shadow-panel flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 lg:flex-row lg:items-center lg:justify-between"

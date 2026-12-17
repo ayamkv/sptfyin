@@ -120,7 +120,7 @@
 		@apply bg-background text-foreground;
 	}
 	a {
-		@apply rounded font-semibold underline underline-offset-4 outline-offset-4 hover:text-primary hover:outline focus:ring-primary focus:ring-opacity-50 focus:ring-offset-2;
+		@apply rounded font-semibold underline-offset-4 outline-offset-4 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2;
 	}
 	.highlight {
 		box-shadow:
@@ -162,11 +162,9 @@
 	}
 
 	html {
-		scrollbar-gutter: stable;
 		scroll-behavior: smooth;
-		width: 100vw;
-		overflow-y: scroll;
-		overflow-x: hidden;
+		height: 100%;
+		overflow: hidden;
 		background: hsl(var(--background));
 	}
 }

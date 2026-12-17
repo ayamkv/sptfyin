@@ -720,7 +720,7 @@
 	></script>
 {/if}
 
-<div data-vaul-drawer-wrapper>
+<div data-vaul-drawer-wrapper class="flex min-h-full w-full flex-1 flex-col">
 	<HomeErrorDialog
 		bind:open={isError}
 		title={alertDialogTitle}
@@ -790,7 +790,7 @@
 	/>
 
 	<div
-		class="transform-y-2 relative hidden h-[96vh] flex-col items-center justify-center overflow-auto rounded-2xl border-b-4 bg-background/50 pb-0 md:mt-0 md:flex md:rounded-xl md:border-2 md:border-b-0 md:border-r-0 md:pb-0 lg:min-h-[96vh] lg:overflow-hidden"
+		class="relative hidden min-h-full w-full flex-1 flex-col items-center justify-center md:flex"
 	>
 		<DesktopHomeRedesign
 			{totalLinkCreated}
@@ -852,12 +852,10 @@
 		/>
 
 		<!-- Popped out footer - emerges from the border -->
-		<footer
-			class="pointer-events-none absolute bottom-0 right-0 z-40 hidden w-full justify-end md:flex"
-		>
+		<footer class="pointer-events-none mt-auto hidden w-full justify-end md:flex">
 			<div
 				bind:clientHeight={footerHeight}
-				class="pointer-events-auto relative -mb-1 rounded-tl-lg bg-card/95 px-5 pb-4 pt-2"
+				class="pointer-events-auto relative rounded-tl-lg bg-card/95 px-5 pb-3 pt-2"
 			>
 				<!-- Bottom-left corner SVG -->
 				<svg

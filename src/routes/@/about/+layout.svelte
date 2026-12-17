@@ -17,7 +17,7 @@
 
 {#if !showNav}
 	<button
-		class="fixed left-4 top-4 z-50 flex h-10 w-10 items-center justify-center rounded-lg bg-secondary p-2 text-foreground md:left-28 lg:hidden"
+		class="fixed left-6 top-6 z-40 flex h-10 w-10 items-center justify-center rounded-lg bg-secondary p-2 text-foreground md:left-28 lg:hidden"
 		onclick={() => (showNav = true)}
 		aria-label="Open navigation"
 	>
@@ -75,7 +75,7 @@
 {/if}
 
 <div
-	class="container mx-0 grid max-h-full min-h-full min-w-full grid-rows-1 gap-4 overflow-y-hidden border border-t bg-background/40 pb-16 pt-[2rem] md:grid-cols-6 md:rounded-xl md:pb-12"
+	class="container mx-0 grid min-h-full min-w-full grid-rows-1 gap-4 pb-8 pt-[2rem] md:grid-cols-6 md:pb-12"
 >
 	<div class="nav-container w-46 hidden flex-col gap-4 px-4 lg:flex">
 		<div class="nav-header text-4xl sm:hidden">about</div>
@@ -104,7 +104,7 @@
 		</div>
 	</div>
 
-	<div class="content-container col-span-5 overflow-y-auto pb-[5rem] md:pb-0 md:pt-[2rem]">
+	<div class="content-container col-span-5 md:pt-[2rem]">
 		{@render children?.()}
 	</div>
 </div>

@@ -111,9 +111,7 @@
 	<meta name="twitter:card" content="summary" />
 </svelte:head>
 
-<div
-	class="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-5 px-4 pb-24 pt-6 md:min-h-[96vh] md:pb-12 md:pt-8"
->
+<div class="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 px-3.5 py-5 sm:px-4 md:py-8">
 	<!-- Profile Hero Panel -->
 	<section
 		class="rd-squircle rd-shadow-panel relative overflow-hidden rounded-2xl border border-border bg-card p-5 md:p-7"
@@ -290,13 +288,13 @@
 				</button>
 			</div>
 		{:else}
-			<div class="grid gap-3 sm:grid-cols-2">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				{#each filteredLinks as link (link.id)}
 					{@const short = formatShortUrlParts(link)}
 					{@const meta = getSpotifyTypeMeta(link.from)}
 					{@const qrUrl = generateQrDataUrl(short.href)}
 					<article
-						class="rd-squircle rd-shadow-panel flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 transition hover:border-primary/40"
+						class="rd-squircle rd-shadow-panel flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 transition hover:border-primary/40"
 					>
 						<div class="flex items-start justify-between gap-3">
 							<div class="min-w-0 flex-1">

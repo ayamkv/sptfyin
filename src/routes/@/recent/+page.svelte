@@ -76,10 +76,10 @@
 	<meta name="description" content="view recently created short links on sptfy.in" />
 </svelte:head>
 <div
-	class="mt-0 flex flex-col items-center justify-center border bg-background/40 pb-12 sm:pb-0 md:min-h-[96vh] md:rounded-xl"
+	class="flex min-h-full flex-1 flex-col items-center justify-center px-3 py-6 md:px-6"
 	data-vaul-drawer-wrapper
 >
-	<div class="container min-h-full flex-1 py-6">
+	<div class="mx-auto w-full max-w-2xl">
 		<Card.Root class="mx-auto w-full max-w-2xl lg:h-[42rem]">
 			<Card.Header>
 				<div class="flex items-center justify-between">

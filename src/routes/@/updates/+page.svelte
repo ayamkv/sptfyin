@@ -26,155 +26,149 @@
 	/>
 </svelte:head>
 
-<div
-	class="relative h-dvh w-full overflow-hidden bg-card text-foreground md:h-full md:min-h-0 md:overflow-y-auto md:px-8 md:pb-14 md:pt-5"
->
-	<div
-		class="rd-squircle border-3 absolute left-3.5 top-[0.6875rem] h-[calc(100dvh-7rem)] w-[calc(100%-1.8125rem)] overflow-y-auto rounded-2xl border-border bg-background/50 px-3 pb-8 pt-3 md:static md:h-auto md:min-h-full md:w-auto md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:p-0"
-	>
-		<div class="mx-auto flex min-h-full w-full max-w-6xl flex-col">
-			<header class="mb-5 flex items-center justify-between gap-3">
+<div class="w-full px-3 pb-10 pt-3 text-foreground md:px-8 md:pb-14 md:pt-5">
+	<div class="mx-auto flex min-h-full w-full max-w-6xl flex-col">
+		<header class="mb-5 flex items-center justify-between gap-3">
+			<a
+				href={resolve('/')}
+				aria-label="back home"
+				class="rd-squircle rd-shadow-inset inline-flex items-center rounded-2xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground no-underline hover:text-primary"
+			>
+				<ArrowLeft class="size-4" aria-hidden="true" />
+			</a>
+
+			<div class="flex items-center gap-2">
 				<a
-					href={resolve('/')}
-					aria-label="back home"
-					class="rd-squircle rd-shadow-inset inline-flex items-center rounded-2xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground no-underline hover:text-primary"
+					href="https://github.com/ayamkv/sptfyin/issues"
+					target="_blank"
+					rel="noreferrer"
+					class="hidden rounded-2xl px-3 py-2 text-sm font-semibold text-rd-muted no-underline hover:text-primary sm:inline-flex"
 				>
-					<ArrowLeft class="size-4" aria-hidden="true" />
+					report bugs
 				</a>
+				<a
+					href="https://ko-fi.com/freqtion"
+					target="_blank"
+					rel="noreferrer"
+					class="rd-squircle rd-shadow-lift inline-flex rotate-[-2deg] rounded-full bg-rd-yellow px-3 py-1.5 text-sm font-semibold text-rd-on-accent no-underline hover:rotate-0 hover:text-rd-on-accent"
+				>
+					support
+				</a>
+			</div>
+		</header>
 
-				<div class="flex items-center gap-2">
-					<a
-						href="https://github.com/ayamkv/sptfyin/issues"
-						target="_blank"
-						rel="noreferrer"
-						class="hidden rounded-2xl px-3 py-2 text-sm font-semibold text-rd-muted no-underline hover:text-primary sm:inline-flex"
-					>
-						report bugs
-					</a>
-					<a
-						href="https://ko-fi.com/freqtion"
-						target="_blank"
-						rel="noreferrer"
-						class="rd-squircle rd-shadow-lift inline-flex rotate-[-2deg] rounded-full bg-rd-yellow px-3 py-1.5 text-sm font-semibold text-rd-on-accent no-underline hover:rotate-0 hover:text-rd-on-accent"
-					>
-						support
-					</a>
-				</div>
-			</header>
+		<div class="grid flex-1 content-start gap-7 md:gap-10">
+			{#each RELEASES as release, index (release.version)}
+				{@const UpdateComponent = UPDATE_COMPONENTS[`v${release.version.replace(/^v/, '')}`]}
+				{@const newerRelease = RELEASES[index - 1]}
+				{@const olderRelease = RELEASES[index + 1]}
 
-			<div class="grid flex-1 content-start gap-7 md:gap-10">
-				{#each RELEASES as release, index (release.version)}
-					{@const UpdateComponent = UPDATE_COMPONENTS[`v${release.version.replace(/^v/, '')}`]}
-					{@const newerRelease = RELEASES[index - 1]}
-					{@const olderRelease = RELEASES[index + 1]}
+				<section
+					class="grid scroll-mt-6 items-start gap-4 lg:grid-cols-[7rem_minmax(0,48rem)_7rem] lg:gap-6"
+				>
+					<div class="hidden justify-end lg:flex">
+						{#if newerRelease}
+							<a
+								href={`#${releaseAnchor(newerRelease.version)}`}
+								class="rd-squircle rd-shadow-inset sticky top-5 inline-flex h-11 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
+							>
+								<ArrowLeft class="size-4" aria-hidden="true" />
+								{versionNumber(newerRelease.version)}
+							</a>
+						{/if}
+					</div>
 
-					<section
-						class="grid scroll-mt-6 items-start gap-4 lg:grid-cols-[7rem_minmax(0,48rem)_7rem] lg:gap-6"
+					<article
+						id={releaseAnchor(release.version)}
+						class="rd-squircle rd-shadow-panel overflow-hidden rounded-[2rem] border border-border bg-card"
 					>
-						<div class="hidden justify-end lg:flex">
+						<header
+							class="rd-shadow-inset flex flex-wrap items-end justify-between gap-3 border-b border-border bg-background/25 px-5 py-5 md:px-7"
+						>
+							<div class="flex items-end gap-3">
+								<p
+									class="font-jak-display text-2xl font-black leading-[0.85] tracking-[-0.08em] text-white md:text-2xl"
+								>
+									{versionNumber(release.version)}
+								</p>
+								<p class="pb-1 text-sm font-normal text-rd-muted">
+									current {versionLabel(APP_VERSION)}
+								</p>
+							</div>
+							<time class="pb-1 text-sm font-normal text-rd-ink-soft/80">
+								{formatReleaseDate(release.date)}
+							</time>
+						</header>
+
+						{#if UpdateComponent}
+							<div class="updates-content rounded-tl-lg rounded-tr-lg px-5 py-6 md:px-7 md:py-8">
+								<UpdateComponent />
+							</div>
+						{/if}
+					</article>
+
+					<div class="hidden lg:flex">
+						{#if olderRelease}
+							<a
+								href={`#${releaseAnchor(olderRelease.version)}`}
+								class="rd-squircle rd-shadow-inset sticky top-5 inline-flex h-11 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
+							>
+								{versionNumber(olderRelease.version)}
+								<ArrowRight class="size-4" aria-hidden="true" />
+							</a>
+						{/if}
+					</div>
+
+					{#if newerRelease || olderRelease}
+						<div class="flex justify-between gap-3 lg:hidden">
 							{#if newerRelease}
 								<a
 									href={`#${releaseAnchor(newerRelease.version)}`}
-									class="rd-squircle rd-shadow-inset sticky top-5 inline-flex h-11 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
+									class="rd-squircle rd-shadow-inset inline-flex h-10 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
 								>
 									<ArrowLeft class="size-4" aria-hidden="true" />
 									{versionNumber(newerRelease.version)}
 								</a>
 							{/if}
-						</div>
 
-						<article
-							id={releaseAnchor(release.version)}
-							class="rd-squircle rd-shadow-panel overflow-hidden rounded-[2rem] border border-border bg-card"
-						>
-							<header
-								class="rd-shadow-inset flex flex-wrap items-end justify-between gap-3 border-b border-border bg-background/25 px-5 py-5 md:px-7"
-							>
-								<div class="flex items-end gap-3">
-									<p
-										class="font-jak-display text-2xl font-black leading-[0.85] tracking-[-0.08em] text-white md:text-2xl"
-									>
-										{versionNumber(release.version)}
-									</p>
-									<p class="pb-1 text-sm font-normal text-rd-muted">
-										current {versionLabel(APP_VERSION)}
-									</p>
-								</div>
-								<time class="pb-1 text-sm font-normal text-rd-ink-soft/80">
-									{formatReleaseDate(release.date)}
-								</time>
-							</header>
-
-							{#if UpdateComponent}
-								<div class="updates-content rounded-tl-lg rounded-tr-lg px-5 py-6 md:px-7 md:py-8">
-									<UpdateComponent />
-								</div>
-							{/if}
-						</article>
-
-						<div class="hidden lg:flex">
 							{#if olderRelease}
 								<a
 									href={`#${releaseAnchor(olderRelease.version)}`}
-									class="rd-squircle rd-shadow-inset sticky top-5 inline-flex h-11 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
+									class="rd-squircle rd-shadow-inset ml-auto inline-flex h-10 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
 								>
 									{versionNumber(olderRelease.version)}
 									<ArrowRight class="size-4" aria-hidden="true" />
 								</a>
 							{/if}
 						</div>
-
-						{#if newerRelease || olderRelease}
-							<div class="flex justify-between gap-3 lg:hidden">
-								{#if newerRelease}
-									<a
-										href={`#${releaseAnchor(newerRelease.version)}`}
-										class="rd-squircle rd-shadow-inset inline-flex h-10 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
-									>
-										<ArrowLeft class="size-4" aria-hidden="true" />
-										{versionNumber(newerRelease.version)}
-									</a>
-								{/if}
-
-								{#if olderRelease}
-									<a
-										href={`#${releaseAnchor(olderRelease.version)}`}
-										class="rd-squircle rd-shadow-inset ml-auto inline-flex h-10 items-center gap-2 rounded-2xl border border-border bg-card px-3 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
-									>
-										{versionNumber(olderRelease.version)}
-										<ArrowRight class="size-4" aria-hidden="true" />
-									</a>
-								{/if}
-							</div>
-						{/if}
-					</section>
-				{/each}
-
-				<section class="grid items-start gap-4 lg:grid-cols-[7rem_minmax(0,48rem)_7rem] lg:gap-6">
-					<div></div>
-					<article
-						class="rd-squircle rd-shadow-panel overflow-hidden rounded-[2rem] border border-border bg-card"
-					>
-						<header
-							class="rd-shadow-inset flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/25 px-5 py-5 md:px-7"
-						>
-							<h2 class="text-2xl font-black leading-tight text-foreground">changelog</h2>
-							<a
-								href="https://github.com/ayamkv/sptfyin/blob/main/CHANGELOG.md"
-								target="_blank"
-								rel="noreferrer"
-								class="rounded-2xl px-3 py-2 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
-							>
-								full changelog on GitHub
-							</a>
-						</header>
-						<div class="updates-content changelog-content px-5 py-6 md:px-7 md:py-8">
-							<GeneratedChangelog />
-						</div>
-					</article>
-					<div></div>
+					{/if}
 				</section>
-			</div>
+			{/each}
+
+			<section class="grid items-start gap-4 lg:grid-cols-[7rem_minmax(0,48rem)_7rem] lg:gap-6">
+				<div></div>
+				<article
+					class="rd-squircle rd-shadow-panel overflow-hidden rounded-[2rem] border border-border bg-card"
+				>
+					<header
+						class="rd-shadow-inset flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/25 px-5 py-5 md:px-7"
+					>
+						<h2 class="text-2xl font-black leading-tight text-foreground">changelog</h2>
+						<a
+							href="https://github.com/ayamkv/sptfyin/blob/main/CHANGELOG.md"
+							target="_blank"
+							rel="noreferrer"
+							class="rounded-2xl px-3 py-2 text-sm font-semibold text-rd-muted no-underline hover:text-primary"
+						>
+							full changelog on GitHub
+						</a>
+					</header>
+					<div class="updates-content changelog-content px-5 py-6 md:px-7 md:py-8">
+						<GeneratedChangelog />
+					</div>
+				</article>
+				<div></div>
+			</section>
 		</div>
 	</div>
 </div>
@@ -216,6 +210,7 @@
 	:global(.updates-content a) {
 		color: hsl(var(--primary));
 		font-weight: 500;
+		text-decoration: underline;
 		cursor: pointer;
 	}
 

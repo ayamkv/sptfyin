@@ -1,6 +1,7 @@
 <script>
 	import { fade } from 'svelte/transition';
 	import { resolve } from '$app/paths';
+	import { ClipboardPaste, Copy, Link, Pointer, Sparkles } from 'lucide-svelte';
 
 	import { Button } from '$lib/components/ui/button';
 	import BannerDonoShader from '$lib/components/home/banner-dono-shader.svelte';
@@ -78,40 +79,25 @@
 
 	let statPills = $derived([
 		{
-			icon: 'lucide:link',
+			icon: 'link',
 			text: linkCount,
 			cssClass: 'mobile-home-pill-links',
-			left: 'left-[4.25rem]',
-			top: 'top-[3.0625rem]',
-			w: 'w-[3.5625rem]',
-			h: 'h-[0.9375rem]',
-			rotation: 'rotate-[6deg]',
-			iconW: '10',
-			textSize: 'text-[0.5625rem]'
+			rotation: 'rotate-[5deg]',
+			textSize: 'text-[0.625rem]'
 		},
 		{
 			icon: null,
 			text: versionText,
 			cssClass: 'mobile-home-pill-version',
-			left: 'left-[8.9375rem]',
-			top: 'top-[3.1875rem]',
-			w: 'w-[1.9375rem]',
-			h: 'h-[1.125rem]',
-			rotation: 'rotate-[-8deg]',
-			iconW: null,
-			textSize: 'text-[0.75rem]'
+			rotation: 'rotate-[-6deg]',
+			textSize: 'text-[0.6875rem]'
 		},
 		{
-			icon: 'lucide:pointer',
+			icon: 'pointer',
 			text: clickCount,
 			cssClass: 'mobile-home-pill-clicks',
-			left: 'left-[12.0625rem]',
-			top: 'top-[3rem]',
-			w: 'w-[3.4375rem]',
-			h: 'h-5',
 			rotation: 'rotate-[-4deg]',
-			iconW: '14',
-			textSize: 'text-[0.75rem]'
+			textSize: 'text-[0.6875rem]'
 		}
 	]);
 
@@ -129,266 +115,258 @@
 </script>
 
 <div
-	class="mobile-home-root relative mx-auto h-dvh w-full overflow-hidden bg-card text-foreground md:hidden"
+	class="mobile-home-root mx-auto flex w-full max-w-[24rem] flex-col gap-3 px-3 pb-6 pt-5 text-foreground md:hidden"
 >
-	<div
-		class="mobile-home-shell rd-squircle border-3 absolute left-3.5 top-[0.6875rem] mb-2 h-[calc(100dvh-7rem)] max-h-[100dvh] w-[calc(100%-1.8125rem)] max-w-[calc(100dvw-1.8125rem)] overflow-y-auto rounded-2xl border-border bg-background/50"
-	>
-		<div
-			class="mobile-home-content absolute left-1/2 top-8 grid min-h-[calc(100%-2rem)] min-w-[20rem] max-w-[24rem] -translate-x-1/2 grid-rows-[auto_auto_1fr] gap-y-3"
+	<header class="mobile-home-header flex w-full flex-col items-center pt-1">
+		<h1
+			class="mobile-home-logo ss03 font-jak-display text-5xl font-black leading-none text-primary"
 		>
-			{#if turnstileActive && visible}
+			sptfy.in
+		</h1>
+
+		<div class="-mt-1 flex flex-wrap items-center justify-center gap-2">
+			{#each statPills as pill (pill.cssClass)}
 				<div
-					class="mobile-home-turnstile absolute left-1/2 top-0 z-30 w-[18.75rem] -translate-x-1/2 translate-y-[7rem]"
-					in:fade|global={{ duration: 180 }}
+					class="{pill.cssClass} rd-squircle rd-shadow-lift inline-flex h-5 w-auto {pill.rotation} items-center justify-center gap-1 whitespace-nowrap rounded-full bg-rd-yellow px-2.5 py-0.5 {pill.textSize} font-semibold leading-none text-rd-on-accent"
 				>
-					<HomeTurnstile
-						siteKey={turnstileKey}
-						bind:reset
-						bind:turnstileResponse
-						bind:turnstileStatus
-						bind:visible
-					/>
+					{#if pill.icon === 'link'}
+						<Link class="size-2.5 shrink-0" aria-hidden="true" />
+					{:else if pill.icon === 'pointer'}
+						<Pointer class="size-3 shrink-0" aria-hidden="true" />
+					{/if}
+					{#if pill.icon && statsLoading}
+						<span class="inline-block h-2 w-6 animate-pulse rounded bg-rd-on-accent/25"></span>
+					{:else}
+						<span>{pill.text}</span>
+					{/if}
 				</div>
-			{/if}
-			<header
-				class="mobile-home-header relative mt-4 {showLatestUpdate
-					? 'h-[8.125rem]'
-					: 'h-[5.25rem]'} w-[20rem]"
-			>
-				<h1
-					class="mobile-home-logo ss03 absolute left-[4.75rem] top-0 flex h-12 w-[10.9375rem] items-center justify-center font-jak-display text-5xl font-black leading-none text-primary"
-				>
-					sptfy.in
-				</h1>
-
-				{#each statPills as pill (pill.cssClass)}
-					<div
-						class="{pill.cssClass} rd-squircle rd-shadow-lift absolute rounded-full {pill.left} {pill.top} flex {pill.h} {pill.w} {pill.rotation} items-center justify-center gap-px bg-rd-yellow px-2 py-0.5 {pill.textSize} font-semibold leading-none text-rd-on-accent"
-					>
-						{#if pill.icon}
-							<iconify-icon icon={pill.icon} width={pill.iconW}></iconify-icon>
-						{/if}
-						{#if pill.icon && statsLoading}
-							<span class="inline-block h-2 w-6 animate-pulse rounded bg-rd-on-accent/25"></span>
-						{:else}
-							<span>{pill.text}</span>
-						{/if}
-					</div>
-				{/each}
-
-				{#if showLatestUpdate && latestUpdate}
-					<a
-						href={resolve(latestUpdateHref)}
-						onclick={handleLatestUpdateClick}
-						class="mobile-home-changelog rd-squircle rd-shadow-inset absolute left-px top-[6.3125rem] flex h-[1.8125rem] w-[19.75rem] items-center gap-1 overflow-hidden rounded-2xl bg-card px-3 text-[0.5625rem] leading-none text-rd-ink-soft/80 no-underline"
-					>
-						<iconify-icon icon="lucide:sparkles" width="14" class="shrink-0 text-primary"
-						></iconify-icon>
-						<span class="font-bold not-italic text-primary">updates:</span>
-						<span class="truncate italic underline">{latestUpdate.chip}</span>
-					</a>
-				{/if}
-			</header>
-
-			<section
-				class="mobile-home-url-preview rd-squircle rd-shadow-inset relative h-[4.1875rem] w-full rounded-2xl border border-border bg-card px-3.5 py-[0.8125rem]"
-			>
-				<div
-					class="mobile-home-url-preview-header absolute left-3.5 top-[0.9375rem] flex h-[0.9375rem] items-center gap-1 text-[0.625rem] font-normal leading-none text-primary"
-				>
-					<span>url preview</span>
-				</div>
-				<p
-					class="mobile-home-url-preview-url absolute left-3.5 top-[2.25rem] h-[1rem] w-[11.875rem] overflow-hidden whitespace-nowrap text-base italic leading-none text-rd-ink-soft/80"
-				>
-					<span class="font-normal">{qrDomain}/</span><span
-						class="font-light underline decoration-primary/50">{shortIdDisplay}</span
-					>
-				</p>
-				<div
-					class="mobile-home-url-preview-actions absolute left-[13.3125rem] top-[0.875rem] flex h-10 w-[5.6875rem] gap-1.5"
-				>
-					<QrDrawer
-						{qrUrl}
-						{shortIdDisplay}
-						triggerClass="rd-shadow-nav size-10 rounded-2xl border border-secondary/20 bg-secondary/20 p-0 text-foreground"
-						iconWidth="24"
-					/>
-					<Button
-						type="button"
-						variant="ghost"
-						class="rd-shadow-nav size-10 rounded-2xl border border-secondary/20 bg-secondary/20 p-0 text-foreground"
-						onclick={handlePreviewCopy}
-						aria-label="copy short URL"
-					>
-						<iconify-icon icon="lucide:copy" width="24"></iconify-icon>
-					</Button>
-				</div>
-			</section>
-			<div class="section-2 min-h-0">
-				<section
-					class="mobile-home-main-box rd-squircle rd-shadow-panel max-h-[12.9375rem] w-full overflow-y-auto rounded-2xl border border-border bg-card px-3.5 py-3"
-				>
-					<form onsubmit={onFormSubmit} class="mobile-home-main-box-form grid gap-2 pt-2">
-						<div
-							class="mobile-home-main-box-input-row has-[input:focus]:rd-shadow-focus flex items-center rounded-2xl"
-						>
-							<div class="flex-1">
-								<input
-									onpaste={handleInputOnPaste}
-									onfocus={onFirstInput}
-									oninput={onFirstInput}
-									id="url-mobile"
-									type="url"
-									placeholder={isExpandingUrl
-										? 'Expanding link...'
-										: 'https://open.spotify.com/xxxx....'}
-									bind:value={inputText}
-									class="inverseShadow h-10 w-full rounded-l-2xl border border-border bg-background/20 px-3 text-[0.625rem] text-foreground outline-none placeholder:text-muted-foreground/55"
-									required
-									disabled={isExpandingUrl}
-								/>
-							</div>
-							<div class="">
-								<button
-									type="button"
-									onclick={() => handlePaste()}
-									disabled={isExpandingUrl}
-									aria-label="paste URL"
-									class="rd-shadow-raised hover:inverseShadow flex h-10 w-14 items-center justify-center rounded-r-2xl border border-secondary/20 bg-transparent p-0 text-foreground transition-colors hover:bg-background/50 active:bg-primary active:text-card"
-								>
-									<iconify-icon icon="lucide:clipboard-paste" width="20" class="text-inherit"
-									></iconify-icon>
-								</button>
-							</div>
-						</div>
-
-						<HomeCustomizeControls
-							variant="mobile"
-							bind:customizeExpanded
-							bind:selected
-							bind:customShortId
-							{domainList}
-							{selectedLabel}
-							{shortIdDisplay}
-							{slugInputClass}
-							{isCustomSlugProvided}
-							{sanitizedCustomShortId}
-							{reservedSlug}
-							{slugChecking}
-							{slugCheckError}
-							{slugAvailable}
-							{strings}
-							{updateCustomShortId}
-						/>
-
-						<HomeSubmitButton
-							{loading}
-							{maintenanceActive}
-							{turnstileStatus}
-							disabled={buttonDisabled}
-							class="submit-button align-center rd-shadow-submit m-auto flex w-full flex-row items-center justify-center gap-2 rounded-xl text-center
-								{loading ? 'rd-shadow-submit bg-secondary text-foreground' : ''}
-								transition-all"
-						/>
-					</form>
-					<div class="mobile-home-main-box-continue my-2">
-						<p class="text-[0.5625rem] leading-tight text-rd-muted">
-							by continuing, you agree to
-							<a href={resolve('/@/about/privacy')} class="underline">privacy policy</a> and
-							<a href={resolve('/@/about/terms')} class="underline">terms</a>.
-						</p>
-					</div>
-				</section>
-
-				<div
-					class="mobile-home-footer-bar rd-squircle rd-shadow-inset relative z-[-1] -mt-[0.5rem] ml-auto flex h-[2.875rem] w-[12.4375rem] items-center justify-center gap-4 rounded-b-2xl bg-card px-4 pt-2 leading-none"
-				>
-					{#each footerLinks as link (link.label1)}
-						{#if link.external}
-							<button
-								type="button"
-								onclick={() => globalThis.open(link.href, '_blank', 'noopener,noreferrer')}
-								class="text-center text-[0.5rem] leading-none text-rd-muted underline underline-offset-1"
-								>{link.label1}{#if link.label2}<br />{link.label2}{/if}</button
-							>
-						{:else}
-							<a
-								href={resolve(link.href)}
-								class="text-center text-[0.5rem] leading-none text-rd-muted underline underline-offset-1"
-								>{link.label1}{#if link.label2}<br />{link.label2}{/if}</a
-							>
-						{/if}
-					{/each}
-				</div>
-
-				<div class="mobile-home-links-wrapper -mt-3">
-					<div
-						class="mobile-home-links-tab rd-shadow-inset relative z-[-1] grid h-[3.375rem] w-[5.1875rem] grid-rows-[auto_auto_1fr] rounded-t-2xl bg-card"
-					>
-						<p class="mt-2 text-center text-[0.625rem] leading-[0.8125rem] text-rd-muted">links</p>
-					</div>
-					<HomeLinkTabs
-						variant="mobile"
-						{records}
-						{topRecords}
-						{ownedLinks}
-						bind:activeTab
-						{recentLoading}
-						{topLoading}
-						{ownedLinksLoading}
-						{requestDeleteOwnedLink}
-						{deletingOwnedLinkId}
-						{pendingDeleteLink}
-						{deleteTurnstileVisible}
-						deleteTurnstileActive={turnstileActive}
-						bind:deleteTurnstileReset
-						bind:deleteTurnstileStatus
-						{turnstileKey}
-						{handleDeleteTurnstileCallback}
-						{resetDeleteTurnstile}
-					/>
-				</div>
-
-				<section class="mobile-home-dono mt-3 pb-5">
-					<a
-						href="https://ko-fi.com/freqtion"
-						target="_blank"
-						rel="noreferrer"
-						class="rd-squircle group relative block h-[6.75rem] w-full overflow-hidden rounded-[9px] bg-card text-secondary-foreground no-underline shadow-[inset_0px_5px_4px_0px_rgba(21,19,27,0.46)] outline-none focus:no-underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-						aria-label="Support sptfy.in on Ko-fi"
-					>
-						<BannerDonoShader />
-						<div
-							class="pointer-events-none absolute right-0 top-0 h-full w-2/3 rounded-[9px]"
-							style="background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(27, 25, 31, 0.96) 78%);"
-						></div>
-						<div
-							class="pointer-events-none absolute right-0 top-0 h-full w-2/3 rounded-[9px] opacity-90 mix-blend-color-dodge"
-							style="background-image: radial-gradient(92% 145% at 84% -9%, rgba(95, 237, 156, 0.98) 0%, rgba(78, 184, 125, 0.74) 17%, rgba(61, 131, 94, 0.5) 33%, rgba(44, 78, 62, 0.24) 49%, rgba(27, 25, 31, 0) 70%);"
-						></div>
-						<div
-							class="pointer-events-none absolute inset-0 rounded-[9px] shadow-[inset_0px_5px_4px_0px_rgba(21,19,27,0.46)]"
-						></div>
-
-						<div
-							class="pointer-events-none absolute right-5 top-[1.1875rem] w-[8.25rem] text-right text-secondary-foreground no-underline"
-						>
-							<p class="mb-[4px] text-[0.6875rem] font-light leading-none tracking-[-0.04em]">
-								°⋆.࿔*:･&nbsp;&nbsp; ദ്ദി ^-⩊-^≼
-							</p>
-							<h2 class="text-[1.0625rem] font-normal leading-none tracking-[-0.08em]">
-								<span class="block">sptfy.in is entirely</span>
-								<span class="block">user funded</span>
-							</h2>
-							<p class="mt-[6px] text-[0.75rem] font-medium italic leading-none text-rd-yellow">
-								consider supporting?
-							</p>
-						</div>
-					</a>
-				</section>
-			</div>
+			{/each}
 		</div>
+
+		{#if showLatestUpdate && latestUpdate}
+			<a
+				href={resolve(latestUpdateHref)}
+				onclick={handleLatestUpdateClick}
+				class="mobile-home-changelog rd-squircle rd-shadow-inset mt-3 flex h-[1.8125rem] w-full items-center gap-1 overflow-hidden rounded-2xl bg-card px-3 text-[0.5625rem] leading-none text-rd-ink-soft/80 no-underline"
+			>
+				<Sparkles class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+				<span class="font-bold not-italic text-primary">updates:</span>
+				<span class="truncate italic underline">{latestUpdate.chip}</span>
+			</a>
+		{/if}
+	</header>
+
+	<section
+		class="mobile-home-url-preview rd-squircle rd-shadow-inset grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 rounded-2xl border border-border bg-card px-3.5 py-3"
+	>
+		<div class="min-w-0">
+			<div
+				class="mobile-home-url-preview-header mb-1 flex items-center gap-1 text-[0.625rem] font-normal leading-none text-primary"
+			>
+				<span>url preview</span>
+			</div>
+			<p
+				class="mobile-home-url-preview-url truncate text-base italic leading-tight text-rd-ink-soft/80"
+			>
+				<span class="font-normal">{qrDomain}/</span><span
+					class="font-light underline decoration-primary/50">{shortIdDisplay}</span
+				>
+			</p>
+		</div>
+		<div class="mobile-home-url-preview-actions flex shrink-0 items-center gap-1.5">
+			<QrDrawer
+				{qrUrl}
+				{shortIdDisplay}
+				triggerClass="rd-shadow-nav size-10 rounded-2xl border border-secondary/20 bg-secondary/20 p-0 text-foreground"
+				iconWidth="22"
+			/>
+			<Button
+				type="button"
+				variant="ghost"
+				class="rd-shadow-nav size-10 rounded-2xl border border-secondary/20 bg-secondary/20 p-0 text-foreground"
+				onclick={handlePreviewCopy}
+				aria-label="copy short URL"
+			>
+				<Copy class="size-5" aria-hidden="true" />
+			</Button>
+		</div>
+	</section>
+
+	{#if turnstileActive && visible}
+		<div
+			class="mobile-home-turnstile flex w-full justify-center overflow-hidden"
+			in:fade|global={{ duration: 180 }}
+		>
+			<HomeTurnstile
+				siteKey={turnstileKey}
+				bind:reset
+				bind:turnstileResponse
+				bind:turnstileStatus
+				bind:visible
+			/>
+		</div>
+	{/if}
+
+	<div class="section-2 min-h-0 w-full">
+		<section
+			class="mobile-home-main-box rd-squircle rd-shadow-panel relative z-10 w-full rounded-2xl border border-border bg-card px-3.5 py-3"
+		>
+			<form onsubmit={onFormSubmit} class="mobile-home-main-box-form grid gap-2 pt-1">
+				<div
+					class="mobile-home-main-box-input-row has-[input:focus]:rd-shadow-focus flex items-center rounded-2xl"
+				>
+					<div class="min-w-0 flex-1">
+						<input
+							onpaste={handleInputOnPaste}
+							onfocus={onFirstInput}
+							oninput={onFirstInput}
+							id="url-mobile"
+							type="url"
+							placeholder={isExpandingUrl
+								? 'Expanding link...'
+								: 'https://open.spotify.com/xxxx....'}
+							bind:value={inputText}
+							class="inverseShadow h-10 w-full rounded-l-2xl border border-border bg-background/20 px-3 text-[0.6875rem] text-foreground outline-none placeholder:text-muted-foreground/55"
+							required
+							disabled={isExpandingUrl}
+						/>
+					</div>
+					<div class="shrink-0">
+						<button
+							type="button"
+							onclick={() => handlePaste()}
+							disabled={isExpandingUrl}
+							aria-label="paste URL"
+							class="rd-shadow-raised hover:inverseShadow flex h-10 w-12 items-center justify-center rounded-r-2xl border border-secondary/20 bg-transparent p-0 text-foreground transition-colors hover:bg-background/50 active:bg-primary active:text-card"
+						>
+							<ClipboardPaste class="size-5 text-inherit" aria-hidden="true" />
+						</button>
+					</div>
+				</div>
+
+				<HomeCustomizeControls
+					variant="mobile"
+					bind:customizeExpanded
+					bind:selected
+					bind:customShortId
+					{domainList}
+					{selectedLabel}
+					{shortIdDisplay}
+					{slugInputClass}
+					{isCustomSlugProvided}
+					{sanitizedCustomShortId}
+					{reservedSlug}
+					{slugChecking}
+					{slugCheckError}
+					{slugAvailable}
+					{strings}
+					{updateCustomShortId}
+				/>
+
+				<HomeSubmitButton
+					{loading}
+					{maintenanceActive}
+					{turnstileStatus}
+					disabled={buttonDisabled}
+					class="submit-button align-center rd-shadow-submit m-auto flex w-full flex-row items-center justify-center gap-2 rounded-xl text-center
+						{loading ? 'rd-shadow-submit bg-secondary text-foreground' : ''}
+						transition-all"
+				/>
+			</form>
+			<div class="mobile-home-main-box-continue my-2">
+				<p class="text-[0.5625rem] leading-tight text-rd-muted">
+					by continuing, you agree to
+					<a href={resolve('/@/about/privacy')} class="underline">privacy policy</a> and
+					<a href={resolve('/@/about/terms')} class="underline">terms</a>.
+				</p>
+			</div>
+		</section>
+
+		<div
+			class="mobile-home-footer-bar rd-squircle rd-shadow-inset relative z-0 -mt-[0.5rem] ml-auto flex h-[2.875rem] w-[12.4375rem] items-center justify-center gap-4 rounded-b-2xl bg-card px-4 pt-2 leading-none"
+		>
+			{#each footerLinks as link (link.label1)}
+				{#if link.external}
+					<button
+						type="button"
+						onclick={() => globalThis.open(link.href, '_blank', 'noopener,noreferrer')}
+						class="text-center text-[0.5rem] leading-none text-rd-muted underline underline-offset-1"
+						>{link.label1}{#if link.label2}<br />{link.label2}{/if}</button
+					>
+				{:else}
+					<a
+						href={resolve(link.href)}
+						class="text-center text-[0.5rem] leading-none text-rd-muted underline underline-offset-1"
+						>{link.label1}{#if link.label2}<br />{link.label2}{/if}</a
+					>
+				{/if}
+			{/each}
+		</div>
+
+		<div class="mobile-home-links-wrapper -mt-3">
+			<div
+				class="mobile-home-links-tab rd-shadow-inset relative z-0 grid h-[3.375rem] w-[5.1875rem] grid-rows-[auto_auto_1fr] rounded-t-2xl bg-card"
+			>
+				<p class="mt-2 text-center text-[0.625rem] leading-[0.8125rem] text-rd-muted">links</p>
+			</div>
+			<HomeLinkTabs
+				variant="mobile"
+				{records}
+				{topRecords}
+				{ownedLinks}
+				bind:activeTab
+				{recentLoading}
+				{topLoading}
+				{ownedLinksLoading}
+				{requestDeleteOwnedLink}
+				{deletingOwnedLinkId}
+				{pendingDeleteLink}
+				{deleteTurnstileVisible}
+				deleteTurnstileActive={turnstileActive}
+				bind:deleteTurnstileReset
+				bind:deleteTurnstileStatus
+				{turnstileKey}
+				{handleDeleteTurnstileCallback}
+				{resetDeleteTurnstile}
+			/>
+		</div>
+
+		<section class="mobile-home-dono mt-3 pb-2">
+			<a
+				href="https://ko-fi.com/freqtion"
+				target="_blank"
+				rel="noreferrer"
+				class="rd-squircle group relative block h-[6.75rem] w-full overflow-hidden rounded-[9px] bg-card text-secondary-foreground no-underline shadow-[inset_0px_5px_4px_0px_rgba(21,19,27,0.46)] outline-none focus:no-underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+				aria-label="Support sptfy.in on Ko-fi"
+			>
+				<BannerDonoShader />
+				<div
+					class="pointer-events-none absolute right-0 top-0 h-full w-2/3 rounded-[9px]"
+					style="background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(27, 25, 31, 0.96) 78%);"
+				></div>
+				<div
+					class="pointer-events-none absolute right-0 top-0 h-full w-2/3 rounded-[9px] opacity-90 mix-blend-color-dodge"
+					style="background-image: radial-gradient(92% 145% at 84% -9%, rgba(95, 237, 156, 0.98) 0%, rgba(78, 184, 125, 0.74) 17%, rgba(61, 131, 94, 0.5) 33%, rgba(44, 78, 62, 0.24) 49%, rgba(27, 25, 31, 0) 70%);"
+				></div>
+				<div
+					class="pointer-events-none absolute inset-0 rounded-[9px] shadow-[inset_0px_5px_4px_0px_rgba(21,19,27,0.46)]"
+				></div>
+
+				<div
+					class="pointer-events-none absolute right-5 top-[1.1875rem] w-[8.25rem] text-right text-secondary-foreground no-underline"
+				>
+					<p class="mb-[4px] text-[0.6875rem] font-light leading-none tracking-[-0.04em]">
+						°⋆.࿔*:･&nbsp;&nbsp; ദ്ദി ^-⩊-^≼
+					</p>
+					<h2 class="text-[1.0625rem] font-normal leading-none tracking-[-0.08em]">
+						<span class="block">sptfy.in is entirely</span>
+						<span class="block">user funded</span>
+					</h2>
+					<p class="mt-[6px] text-[0.75rem] font-medium italic leading-none text-rd-yellow">
+						consider supporting?
+					</p>
+				</div>
+			</a>
+		</section>
 	</div>
 </div>

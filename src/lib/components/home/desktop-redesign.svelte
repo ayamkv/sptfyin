@@ -1,5 +1,6 @@
 <script>
 	import { resolve } from '$app/paths';
+	import { ClipboardPaste, Copy, Link, Pointer, Sparkles } from 'lucide-svelte';
 
 	import { Button } from '$lib/components/ui/button';
 	import { Label } from '$lib/components/ui/label';
@@ -95,7 +96,7 @@
 			<div
 				class="rd-squircle rd-shadow-lift absolute left-12 top-16 flex h-6 min-w-20 rotate-[6deg] items-center justify-center gap-1 rounded-full bg-rd-yellow px-2.5 text-xs font-semibold text-rd-on-accent"
 			>
-				<iconify-icon icon="lucide:link" width="14"></iconify-icon>
+				<Link class="size-3.5 shrink-0" aria-hidden="true" />
 				{#if statsLoading}
 					<span class="inline-block h-2.5 w-8 animate-pulse rounded bg-rd-on-accent/25"></span>
 				{:else}
@@ -105,7 +106,7 @@
 			<div
 				class="rd-squircle rd-shadow-lift absolute right-12 top-16 flex h-6 min-w-20 rotate-[-4deg] items-center justify-center gap-1 rounded-full bg-rd-yellow px-2.5 text-xs font-semibold text-rd-on-accent"
 			>
-				<iconify-icon icon="lucide:pointer" width="14"></iconify-icon>
+				<Pointer class="size-3.5 shrink-0" aria-hidden="true" />
 				{#if statsLoading}
 					<span class="inline-block h-2.5 w-8 animate-pulse rounded bg-rd-on-accent/25"></span>
 				{:else}
@@ -120,7 +121,7 @@
 				onclick={handleLatestUpdateClick}
 				class="rd-squircle rd-shadow-inset mx-auto mb-4 mt-3 flex max-w-md items-center justify-center gap-1.5 rounded-2xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground no-underline hover:text-primary"
 			>
-				<iconify-icon icon="lucide:sparkles" width="15" class="text-primary"></iconify-icon>
+				<Sparkles class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
 				<span class="text-rd-muted">updates:</span>
 				<span class="truncate">{latestUpdate.chip}</span>
 			</a>
@@ -164,7 +165,7 @@
 					onclick={handlePreviewCopy}
 					aria-label="copy short URL"
 				>
-					<iconify-icon icon="lucide:copy" width="22"></iconify-icon>
+					<Copy class="size-5" aria-hidden="true" />
 				</Button>
 			</div>
 		</section>
@@ -172,17 +173,6 @@
 		<div
 			class="relative grid min-h-0 grid-cols-[minmax(0,0.9fr)_minmax(22rem,1.1fr)] items-stretch gap-4"
 		>
-			{#if turnstileActive && visible}
-				<div class="absolute left-4 top-[4rem] z-30 w-[calc(45%-1rem)] max-w-[20rem]">
-					<HomeTurnstile
-						siteKey={turnstileKey}
-						bind:reset
-						bind:turnstileResponse
-						bind:turnstileStatus
-						bind:visible
-					/>
-				</div>
-			{/if}
 			<section
 				class="rd-squircle rd-shadow-panel relative overflow-hidden rounded-2xl border border-border bg-card px-4 pb-8 pt-4"
 			>
@@ -212,8 +202,7 @@
 							aria-label="paste URL"
 							class="rd-shadow-raised flex h-10 w-14 items-center justify-center rounded-r-2xl border border-secondary/20 bg-transparent p-0 text-foreground transition-colors hover:bg-background/50 active:bg-primary active:text-card"
 						>
-							<iconify-icon icon="lucide:clipboard-paste" width="20" class="text-inherit"
-							></iconify-icon>
+							<ClipboardPaste class="size-5 text-inherit" aria-hidden="true" />
 						</button>
 					</div>
 
@@ -235,6 +224,18 @@
 						{strings}
 						{updateCustomShortId}
 					/>
+
+					{#if turnstileActive && visible}
+						<div class="flex justify-center overflow-hidden">
+							<HomeTurnstile
+								siteKey={turnstileKey}
+								bind:reset
+								bind:turnstileResponse
+								bind:turnstileStatus
+								bind:visible
+							/>
+						</div>
+					{/if}
 
 					<HomeSubmitButton
 						{loading}

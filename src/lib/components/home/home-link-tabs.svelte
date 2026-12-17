@@ -1,5 +1,6 @@
 <script>
 	import { resolve } from '$app/paths';
+	import { MousePointerClick } from 'lucide-svelte';
 	import { Turnstile } from 'svelte-turnstile';
 	import { localizeDate, formatNumber } from '$lib/utils';
 
@@ -86,7 +87,7 @@
 
 <section
 	class={isMobile
-		? 'mobile-home-links-box rd-squircle rd-shadow-panel relative -mt-[1.6875rem] max-h-[14.375rem] w-full overflow-y-auto rounded-2xl bg-card'
+		? 'mobile-home-links-box rd-squircle rd-shadow-panel relative z-10 -mt-[1.6875rem] max-h-[14.375rem] w-full overflow-y-auto rounded-2xl bg-card'
 		: 'rd-squircle rd-shadow-panel overflow-hidden rounded-2xl bg-card pb-4'}
 >
 	<div
@@ -114,8 +115,8 @@
 		<a
 			href={resolve(tabContent.viewAllHref)}
 			class={isMobile
-				? 'offset-0 rd-shadow-raised hover:rd-shadow-inset flex h-8 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-[1.0625rem] text-[0.625rem] font-light leading-none text-secondary-foreground hover:bg-secondary/80'
-				: 'offset-0 rd-shadow-raised flex h-9 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-5 text-xs font-light leading-none text-secondary-foreground hover:bg-secondary/80'}
+				? 'offset-0 rd-shadow-raised hover:rd-shadow-inset flex h-8 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-[1.0625rem] text-[0.625rem] font-light leading-none text-secondary-foreground no-underline hover:bg-secondary/80'
+				: 'offset-0 rd-shadow-raised flex h-9 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-5 text-xs font-light leading-none text-secondary-foreground no-underline hover:bg-secondary/80'}
 		>
 			view all
 		</a>
@@ -197,8 +198,7 @@
 							</button>
 						{:else if activeTab === 'top'}
 							<span class="flex shrink-0 items-center gap-1 text-primary">
-								<iconify-icon icon="lucide:mouse-pointer-click" width={isMobile ? '10' : '12'}
-								></iconify-icon>
+								<MousePointerClick class={isMobile ? 'size-2.5' : 'size-3'} aria-hidden="true" />
 								{formatNumber(item.utm_view)}
 							</span>
 						{:else}

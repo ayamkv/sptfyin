@@ -156,8 +156,12 @@
 	}
 </script>
 
+<svelte:head>
+	<title>stats for /{shortIdDisplay} - sptfy.in</title>
+</svelte:head>
+
 <div
-	class="mt-0 flex flex-col items-center justify-center border bg-background/40 pb-12 sm:pb-0 md:min-h-[96vh] md:rounded-xl"
+	class="flex min-h-full flex-1 flex-col items-center justify-center pb-8"
 	data-vaul-drawer-wrapper
 >
 	<AlertDialog.Root bind:open={isError} class="transition-all">

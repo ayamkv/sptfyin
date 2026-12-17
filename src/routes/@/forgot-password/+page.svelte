@@ -5,8 +5,13 @@
 	let { form } = $props();
 </script>
 
-<div class="min-h-[calc(100vh-8rem)] bg-card px-4 py-8 text-foreground">
-	<div class="mx-auto flex min-h-[calc(100dvh-10rem)] w-full max-w-[25rem] flex-col justify-center">
+<svelte:head>
+	<title>reset password - sptfy.in</title>
+	<meta name="description" content="Reset your sptfy.in account password." />
+</svelte:head>
+
+<div class="flex min-h-full w-full flex-1 flex-col justify-center px-4 py-8 text-foreground">
+	<div class="mx-auto flex w-full max-w-[25rem] flex-col justify-center">
 		<header class="relative mx-auto mb-8 h-20 w-full max-w-[21rem]">
 			<a
 				data-auth-flip
