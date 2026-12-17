@@ -249,4 +249,57 @@ describe('GET /api/links', () => {
 			totalItems: 0
 		});
 	});
+
+	it('applies server-side search query and sort order for signed-in users', async () => {
+		const getList = vi.fn(async () => ({
+			items: [{ id: 'rec_2', id_url: 'lofi', utm_view: 42 }],
+			page: 1,
+			perPage: 20,
+			totalPages: 1,
+			totalItems: 1
+		}));
+		const locals = createSignedInLocals(getList);
+
+		const response = await GET({
+			locals,
+			url: new URL('https://sptfy.in/api/links?q=lofi&sort=clicks'),
+			cookies: createCookies()
+		});
+
+		expect(locals.pb.filter).toHaveBeenCalledWith(
+			'user = {:userId} && (id_url ~ {:q} || from ~ {:q} || subdomain ~ {:q})',
+			{ userId: 'user_1', q: 'lofi' }
+		);
+		expect(getList).toHaveBeenCalledWith(1, 20, {
+			sort: '-utm_view,-created',
+			filter:
+				'user = {:userId} && (id_url ~ {:q} || from ~ {:q} || subdomain ~ {:q}) {"userId":"user_1","q":"lofi"}',
+			fields: 'id,id_url,from,subdomain,utm_view,created,user'
+		});
+		await expect(response.json()).resolves.toMatchObject({ totalItems: 1 });
+	});
+
+	it('supports slug A-Z sorting and falls back safely on unknown sort values', async () => {
+		const getList = vi.fn(async () => ({
+			items: [],
+			page: 1,
+			perPage: 20,
+			totalPages: 0,
+			totalItems: 0
+		}));
+
+		await GET({
+			locals: createSignedInLocals(getList),
+			url: new URL('https://sptfy.in/api/links?sort=slug'),
+			cookies: createCookies()
+		});
+		expect(getList).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ sort: '+id_url' }));
+
+		await GET({
+			locals: createSignedInLocals(getList),
+			url: new URL('https://sptfy.in/api/links?sort=invalid'),
+			cookies: createCookies()
+		});
+		expect(getList).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ sort: '-created' }));
+	});
 });

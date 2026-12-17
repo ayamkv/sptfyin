@@ -13,15 +13,13 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Drawer from '$lib/components/ui/drawer';
 	import { Avatar, AvatarImage, AvatarFallback } from '$lib/components/ui/avatar';
-	import { Switch } from '$lib/components/ui/switch';
-	import { Label } from '$lib/components/ui/label';
 	import QrDrawer from '$lib/components/home/qr-drawer.svelte';
 	import SpotifyPlaylistImportDialog from '$lib/components/dash/spotify-playlist-import-dialog.svelte';
 
 	import { strings } from '$lib/localization/languages/en.json';
 	import { findUrl, isSpotifyShortLink, sanitizeCustomSlug } from '$lib/utils';
-	import { generateRandomURL } from '$lib/pocketbase';
-	import { isMaintenanceActive } from '$lib/maintenance';
+	import { generateRandomURL, isSlugAvailable } from '$lib/pocketbase';
+	import { getNextMaintenanceTransitionMs, isMaintenanceActive } from '$lib/maintenance';
 	import { isReservedRootSlug } from '$lib/reserved-slugs';
 	import { generateQrDataUrl } from '$lib/qr';
 	import { formatShortUrlParts, getSpotifyTypeMeta } from '$lib/spotify';
@@ -33,41 +31,49 @@
 	let isDesktopFallback = $derived(screenWidth >= 768);
 	let shouldUseDesktop = $derived(isDesktop?.current ?? isDesktopFallback);
 
-	let items = $state(data.initial.items || []);
-	let currentPage = $state(data.initial.page || 1);
-	let totalPages = $state(data.initial.totalPages || 1);
-	let totalItems = $state(data.initial.totalItems || 0);
+	let user = $derived(data.user);
+	let items = $state(data.initial?.items || []);
+	let currentPage = $state(data.initial?.page || 1);
+	let totalPages = $state(data.initial?.totalPages || 1);
+	let totalItems = $state(data.initial?.totalItems || 0);
 	let loadingMore = $state(false);
+	let searchingServer = $state(false);
 	let hasMore = $derived(currentPage < totalPages);
 
-	// Search & Sort state
+	// Search & Sort state (server-backed via /api/links)
 	let searchQuery = $state('');
-	let sortBy = $state('newest'); // 'newest' | 'oldest' | 'slug-asc' | 'slug-desc' | 'clicks-desc'
+	let sortBy = $state('newest'); // 'newest' | 'clicks' | 'slug'
 	const SORT_OPTIONS = [
 		{ value: 'newest', label: 'newest' },
-		{ value: 'oldest', label: 'oldest' },
-		{ value: 'slug-asc', label: 'slug a–z' },
-		{ value: 'slug-desc', label: 'slug z–a' },
-		{ value: 'clicks-desc', label: 'most clicks' }
+		{ value: 'clicks', label: 'most clicks' },
+		{ value: 'slug', label: 'slug a–z' }
 	];
 
 	// Infinite scroll sentinel
 	let infiniteScrollSentinel = $state(null);
 
+	// Create form state (Bits UI v1 string value for subdomain)
 	let from = $state('');
 	let slug = $state('');
-	let selected = $state({ value: 'sptfy.in', label: 'sptfy.in' });
+	let selected = $state('sptfy.in');
 	let turnstileToken = $state('');
 	let reset = $state();
 	let createDialogOpen = $state(false);
+	let createFormError = $state('');
 	let playlistImportOpen = $state(false);
 	let loading = $state(false);
 	let maintenanceNow = $state(Date.now());
 	let maintenanceActive = $derived(isMaintenanceActive(maintenanceNow));
-	const user = data.user;
 
-	// Edit mode and pre-generation
-	let editMode = $state(false);
+	// Live slug availability check for Create dialog
+	let slugChecking = $state(false);
+	let slugAvailable = $state(null);
+	let slugCheckError = $state('');
+	let lastSlugCheckId = 0;
+	let slugCheckTimeout;
+
+	// Selection mode (purely for bulk delete) and pre-generated slug
+	let selectionMode = $state(false);
 	let preGeneratedUrlId = $state('');
 
 	// Bulk selection state (SvelteSet)
@@ -77,16 +83,18 @@
 	let isAllSelected = $derived(items.length > 0 && selectedItems.size === items.length);
 	let hasSelection = $derived(selectedItems.size > 0);
 
-	// Edit dialog/drawer state
+	// Edit dialog/drawer state (Bits UI v1 string value for subdomain)
 	let editOpen = $state(false);
 	let editingItem = $state(null);
+	let editFormError = $state('');
+	let editSaving = $state(false);
 	let editForm = $state({
 		from: '',
 		id_url: '',
-		subdomain: { value: 'sptfy.in', label: 'sptfy.in' }
+		subdomain: 'sptfy.in'
 	});
 
-	// Browser detection for paste functionality
+	// Browser detection for clipboard button fallbacks
 	let isIOS = false;
 	let isFirefox = false;
 
@@ -113,15 +121,8 @@
 	const VIEW_MODE_KEY = 'sptfyin_view_mode';
 
 	// Preview cache helpers (localStorage)
-	const PREVIEW_CACHE_KEY = 'sptfyin_preview_cache';
+	const PREVIEW_CACHE_KEY = 'sptfyin_oembed_cache_v1';
 	const PREVIEW_CACHE_TTL = 24 * 60 * 60 * 1000;
-
-	// Error handling
-	let isError = $state(false);
-	let alertDialogTitle = $state('');
-	let alertDialogDescription = $state('');
-	let alertDialogDetails = $state('');
-	let errorIcon = $state('fluent-emoji:crying-cat');
 
 	// Delete confirmation state
 	let deleteConfirmOpen = $state(false);
@@ -138,62 +139,48 @@
 		{ value: 'track', label: 'track.sptfy.in' }
 	];
 
-	// Filtered & sorted list
-	let displayedItems = $derived.by(() => {
-		const q = searchQuery.trim().toLowerCase();
-		const filtered = q
-			? items.filter((item) => {
-					const short = formatShortUrlParts(item);
-					const preview = linkPreviews.get(item.id);
-					return (
-						short.display.toLowerCase().includes(q) ||
-						String(item.from || '')
-							.toLowerCase()
-							.includes(q) ||
-						String(preview?.title || '')
-							.toLowerCase()
-							.includes(q) ||
-						String(preview?.subtitle || '')
-							.toLowerCase()
-							.includes(q)
-					);
-				})
-			: [...items];
-
-		filtered.sort((a, b) => {
-			if (sortBy === 'oldest') {
-				return new Date(a.created || 0).getTime() - new Date(b.created || 0).getTime();
-			}
-			if (sortBy === 'slug-asc') {
-				return String(a.id_url || '').localeCompare(String(b.id_url || ''));
-			}
-			if (sortBy === 'slug-desc') {
-				return String(b.id_url || '').localeCompare(String(a.id_url || ''));
-			}
-			if (sortBy === 'clicks-desc') {
-				return Number(b.utm_view || 0) - Number(a.utm_view || 0);
-			}
-			// default: newest
-			return new Date(b.created || 0).getTime() - new Date(a.created || 0).getTime();
-		});
-
-		return filtered;
-	});
+	let selectedLabel = $derived(domainList.find((d) => d.value === selected)?.label || 'sptfy.in');
+	let editSubdomainLabel = $derived(
+		domainList.find((d) => d.value === editForm.subdomain)?.label || 'sptfy.in'
+	);
 
 	let sanitizedSlug = $derived(sanitizeCustomSlug(slug));
 	let sanitizedEditSlug = $derived(sanitizeCustomSlug(editForm.id_url));
+	let isCustomSlugProvided = $derived(Boolean(sanitizedSlug && sanitizedSlug.length > 0));
+	let reservedSlug = $derived(isCustomSlugProvided && isReservedRootSlug(sanitizedSlug));
+	let createSlugInvalid = $derived(
+		isCustomSlugProvided &&
+			(sanitizedSlug.length < 4 || reservedSlug || slugChecking || slugAvailable === false)
+	);
+	let createSubmitDisabled = $derived(
+		loading ||
+			maintenanceActive ||
+			isExpandingUrl ||
+			!from.trim() ||
+			!turnstileToken ||
+			createSlugInvalid
+	);
+
+	// Client-side instant matching for loaded oEmbed titles on top of server-backed search/sort
+	let displayedItems = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q || searchingServer) return items;
+		// Server already matched id_url/from/subdomain; keep everything server returned
+		return items;
+	});
 
 	let urlExpandTimeout;
 	let urlPreviewTimeout;
 	let editUrlExpandTimeout;
 	let editUrlPreviewTimeout;
+	let serverSearchTimeout;
+	let lastQuerySeq = 0;
 
-	function showErrorDialog(title, description, icon = 'fluent-emoji:crying-cat', details = '') {
-		alertDialogTitle = title;
-		alertDialogDescription = description;
-		alertDialogDetails = details;
-		errorIcon = icon;
-		isError = true;
+	function formatCardDate(iso) {
+		if (!iso) return '';
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return '';
+		return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
 	}
 
 	function getPreviewCache() {
@@ -252,6 +239,57 @@
 		}
 	}
 
+	function clearSlugCheckTimeout() {
+		if (slugCheckTimeout) {
+			clearTimeout(slugCheckTimeout);
+			slugCheckTimeout = null;
+		}
+	}
+
+	function resetSlugCheckState() {
+		clearSlugCheckTimeout();
+		lastSlugCheckId += 1;
+		slugCheckError = '';
+		slugAvailable = null;
+		slugChecking = false;
+	}
+
+	function checkCreateSlugAvailability(candidate) {
+		clearSlugCheckTimeout();
+		const runId = ++lastSlugCheckId;
+		slugCheckError = '';
+
+		if (!candidate || candidate.length < 4) {
+			slugAvailable = null;
+			slugChecking = false;
+			return;
+		}
+
+		if (isReservedRootSlug(candidate)) {
+			slugAvailable = false;
+			slugChecking = false;
+			return;
+		}
+
+		slugChecking = true;
+		slugCheckTimeout = setTimeout(async () => {
+			try {
+				const available = await isSlugAvailable(candidate);
+				if (runId !== lastSlugCheckId) return;
+				slugAvailable = available;
+			} catch (err) {
+				if (runId !== lastSlugCheckId) return;
+				console.error('[Dashboard] slug availability check failed:', err);
+				slugCheckError = 'check_failed';
+				slugAvailable = null;
+			} finally {
+				if (runId === lastSlugCheckId) {
+					slugChecking = false;
+				}
+			}
+		}, 350);
+	}
+
 	onMount(() => {
 		const ua = navigator.userAgent.toLowerCase();
 		isIOS = ua.includes('iphone os') || (ua.includes('mac os') && navigator.maxTouchPoints > 0);
@@ -275,20 +313,33 @@
 				console.warn('[Dashboard] Pre-generate slug failed:', err);
 			}
 			await fetchSpotifyAvatar();
-			await fetchLinkPreviews();
+			await fetchLinkPreviews(items);
 		})();
 
-		const maintenanceInterval = setInterval(() => {
-			maintenanceNow = Date.now();
-		}, 1000);
+		const MAX_TIMEOUT_MS = 2_147_483_647;
+		let maintenanceTimeoutId;
+		const scheduleNextTransition = () => {
+			const delay = getNextMaintenanceTransitionMs(Date.now());
+			if (delay === null) return;
+			maintenanceTimeoutId = setTimeout(
+				() => {
+					maintenanceNow = Date.now();
+					scheduleNextTransition();
+				},
+				Math.min(delay + 50, MAX_TIMEOUT_MS)
+			);
+		};
+		scheduleNextTransition();
 
 		return () => {
 			window.removeEventListener('resize', handleResize);
-			clearInterval(maintenanceInterval);
+			if (maintenanceTimeoutId) clearTimeout(maintenanceTimeoutId);
+			clearSlugCheckTimeout();
 			clearTimeout(urlExpandTimeout);
 			clearTimeout(urlPreviewTimeout);
 			clearTimeout(editUrlExpandTimeout);
 			clearTimeout(editUrlPreviewTimeout);
+			clearTimeout(serverSearchTimeout);
 		};
 	});
 
@@ -309,31 +360,74 @@
 		return () => observer.disconnect();
 	});
 
-	async function fetchLinkPreviews() {
+	function buildLinksQueryUrl(page = 1) {
+		const q = searchQuery.trim();
+		const qPart = q ? `&q=${encodeURIComponent(q)}` : '';
+		return `/api/links?perPage=50&page=${encodeURIComponent(String(page))}&sort=${encodeURIComponent(sortBy)}${qPart}`;
+	}
+
+	async function queryLinksFromServer(page = 1, { showToast = false } = {}) {
+		const seq = ++lastQuerySeq;
+		searchingServer = true;
+		try {
+			const res = await fetch(buildLinksQueryUrl(page));
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			const payload = await res.json();
+			if (seq !== lastQuerySeq) return;
+
+			items = payload.items || [];
+			currentPage = payload.page || 1;
+			totalPages = payload.totalPages || 1;
+			totalItems = payload.totalItems || 0;
+			selectedItems.clear();
+
+			await fetchLinkPreviews(items);
+			if (showToast) toast.success('Links refreshed');
+		} catch (error) {
+			if (seq !== lastQuerySeq) return;
+			console.error('[Dashboard] Server query failed:', error);
+			toast.error('Failed to load links');
+		} finally {
+			if (seq === lastQuerySeq) {
+				searchingServer = false;
+			}
+		}
+	}
+
+	function handleSearchInput() {
+		clearTimeout(serverSearchTimeout);
+		serverSearchTimeout = setTimeout(() => {
+			queryLinksFromServer(1);
+		}, 280);
+	}
+
+	function handleSortChange(nextSort) {
+		if (sortBy === nextSort) return;
+		sortBy = nextSort;
+		clearTimeout(serverSearchTimeout);
+		queryLinksFromServer(1);
+	}
+
+	async function fetchLinkPreviews(targetItems = items) {
 		const uncachedItems = [];
-		for (const item of items) {
+		for (const item of targetItems) {
 			if (!item.from) continue;
-			const isSpotifyUrl =
-				item.from.includes('open.spotify.com') || item.from.includes('spotify.link');
-			if (!isSpotifyUrl) continue;
+			if (!item.from.includes('open.spotify.com') && !item.from.includes('spotify.com')) continue;
 
 			const cached = getCachedPreview(item.id, item.from);
 			if (cached) {
 				linkPreviews.set(item.id, cached);
-			} else {
+			} else if (!linkPreviews.has(item.id)) {
 				uncachedItems.push(item);
 			}
 		}
 
 		if (uncachedItems.length === 0) return;
 
-		const batchSize = 3;
+		const batchSize = 5;
 		for (let i = 0; i < uncachedItems.length; i += batchSize) {
 			const batch = uncachedItems.slice(i, i + batchSize);
 			await Promise.allSettled(batch.map((item) => fetchUrlPreview(item.from, false, item.id)));
-			if (i + batchSize < uncachedItems.length) {
-				await new Promise((resolve) => setTimeout(resolve, 200));
-			}
 		}
 	}
 
@@ -359,7 +453,7 @@
 	}
 
 	async function fetchUrlPreview(url, isEdit = false, linkId = null) {
-		if (!url || (!url.includes('open.spotify.com') && !url.includes('spotify.link'))) {
+		if (!url || (!url.includes('open.spotify.com') && !url.includes('spotify.com'))) {
 			return null;
 		}
 
@@ -390,13 +484,19 @@
 		setState(true, null);
 
 		try {
-			const microlinkUrl = `https://api.microlink.io/?url=${encodeURIComponent(url)}${linkId ? '&palette' : ''}`;
-			const response = await fetch(microlinkUrl);
-			if (!response.ok) throw new Error(`Microlink API error: ${response.status}`);
+			const response = await fetch(`/api/spotify/oembed?url=${encodeURIComponent(url)}`);
+			if (!response.ok) throw new Error(`oEmbed API error: ${response.status}`);
 
 			const payload = await response.json();
-			if (payload.status === 'success' && payload.data) {
-				const preview = formatSpotifyPreview(payload.data, url);
+			if (payload?.found) {
+				const meta = getSpotifyTypeMeta(url);
+				const preview = {
+					type: payload.type || meta.type,
+					image: payload.thumbnailUrl,
+					url: payload.canonicalUrl || url,
+					title: payload.title || meta.label,
+					subtitle: `spotify · ${meta.label}`
+				};
 				if (linkId) {
 					setCachedPreview(linkId, preview, url);
 				}
@@ -406,53 +506,10 @@
 			setState(false, null);
 			return null;
 		} catch (error) {
-			console.error('[Dashboard] Failed to fetch URL preview:', error);
+			console.error('[Dashboard] Failed to fetch Spotify oEmbed:', error);
 			setState(false, null);
 			return null;
 		}
-	}
-
-	function formatSpotifyPreview(payload, url) {
-		const meta = getSpotifyTypeMeta(url);
-		const contentType = meta.type;
-
-		const preview = {
-			type: contentType,
-			image: payload.image?.url,
-			url: payload.url,
-			title: '',
-			subtitle: '',
-			publisher: payload.publisher || 'Spotify',
-			accentColor: payload.image?.color || payload.image?.alternative_color || '#1DB954',
-			backgroundColor: payload.image?.background_color || '#121212'
-		};
-
-		switch (contentType) {
-			case 'artist':
-			case 'user':
-				preview.title = payload.title || 'Unknown Artist';
-				preview.subtitle = payload.description || 'Artist';
-				break;
-			case 'playlist':
-				preview.title = payload.title || 'Unknown Playlist';
-				preview.subtitle = payload.description || 'Playlist';
-				break;
-			case 'show':
-				preview.title = payload.author || payload.description || payload.title || 'Unknown Podcast';
-				preview.subtitle = 'Podcast';
-				break;
-			case 'track':
-			case 'album':
-			case 'episode':
-				preview.title = payload.title || 'Unknown Title';
-				preview.subtitle = payload.author || 'Unknown Artist';
-				break;
-			default:
-				preview.title = payload.title || 'Spotify Content';
-				preview.subtitle = payload.description || payload.author || '';
-		}
-
-		return preview;
 	}
 
 	async function expandSpotifyUrl(url, isEdit = false) {
@@ -502,110 +559,105 @@
 		}
 	}
 
+	async function applyPastedUrl(rawText, isEdit = false) {
+		let extractedUrl = findUrl(rawText);
+		if (!extractedUrl) {
+			if (isEdit) {
+				editFormError = strings.ErrorClipboardNoSpotifyURLDesc;
+			} else {
+				createFormError = strings.ErrorClipboardNoSpotifyURLDesc;
+			}
+			return false;
+		}
+
+		if (isEdit) {
+			editFormError = '';
+		} else {
+			createFormError = '';
+		}
+
+		if (isSpotifyShortLink(extractedUrl)) {
+			if (isEdit) editForm.from = extractedUrl;
+			else from = extractedUrl;
+			const expandedUrl = await expandSpotifyUrl(extractedUrl, isEdit);
+			if (!expandedUrl) return false;
+			extractedUrl = expandedUrl;
+		}
+
+		if (isEdit) {
+			editForm.from = extractedUrl;
+		} else {
+			from = extractedUrl;
+		}
+		await fetchUrlPreview(extractedUrl, isEdit);
+		return true;
+	}
+
 	async function handlePaste() {
 		try {
-			const permission = await navigator.permissions.query({ name: 'clipboard-read' });
-			if (permission.state === 'granted' || permission.state === 'prompt') {
-				const text = await navigator.clipboard.readText();
-				let extractedUrl = findUrl(text);
-				if (extractedUrl) {
-					if (isSpotifyShortLink(extractedUrl)) {
-						from = extractedUrl;
-						const expandedUrl = await expandSpotifyUrl(extractedUrl, false);
-						if (!expandedUrl) return;
-						extractedUrl = expandedUrl;
-					}
-					from = extractedUrl;
-					await fetchUrlPreview(extractedUrl, false);
-					toast.success('URL pasted!', { description: 'Spotify URL extracted from clipboard' });
-				} else {
-					showErrorDialog(
-						strings.ErrorClipboardNoSpotifyURLTitle,
-						strings.ErrorClipboardNoSpotifyURLDesc,
-						strings.ErrorClipboardNoSpotifyURLIcon
-					);
-				}
-			} else {
-				showErrorDialog(strings.ErrorClipboardPermTitle, strings.ErrorClipboardPermissionDesc);
+			const text = await navigator.clipboard.readText();
+			const ok = await applyPastedUrl(text, false);
+			if (ok) {
+				toast.success('URL pasted!', { description: 'Spotify URL extracted from clipboard' });
 			}
 		} catch (e) {
 			const errText = String(e).toLowerCase();
 			if (errText.includes('function') && isFirefox) {
-				toast.error('Firefox does not support clipboard access — paste manually.');
+				toast.error('Firefox does not support clipboard button — paste directly in the field.');
 			} else if (errText.includes('dismissed') || isIOS) {
-				toast.error('iOS Safari does not support clipboard access — paste manually.');
+				toast.error('iOS Safari does not support clipboard button — paste directly in the field.');
 			} else {
-				toast.error('Could not read clipboard.');
+				toast.error('Could not read clipboard — paste directly in the field.');
 			}
 		}
 	}
 
-	async function handleInputPaste() {
-		try {
-			const text = await navigator.clipboard.readText();
-			let extractedUrl = findUrl(text);
-			if (extractedUrl) {
-				if (isSpotifyShortLink(extractedUrl)) {
-					from = extractedUrl;
-					const expandedUrl = await expandSpotifyUrl(extractedUrl, false);
-					if (!expandedUrl) return;
-					extractedUrl = expandedUrl;
-				}
-				from = extractedUrl;
-				await fetchUrlPreview(extractedUrl, false);
-			}
-		} catch (error) {
-			console.warn('Input paste fallback:', error);
-		}
+	async function handleInputPaste(event) {
+		const pastedText = event?.clipboardData?.getData('text');
+		if (!pastedText) return;
+		event.preventDefault();
+		await applyPastedUrl(pastedText, false);
+	}
+
+	async function handleEditInputPaste(event) {
+		const pastedText = event?.clipboardData?.getData('text');
+		if (!pastedText) return;
+		event.preventDefault();
+		await applyPastedUrl(pastedText, true);
 	}
 
 	async function handleEditPaste() {
 		try {
-			const permission = await navigator.permissions.query({ name: 'clipboard-read' });
-			if (permission.state === 'granted' || permission.state === 'prompt') {
-				const text = await navigator.clipboard.readText();
-				let extractedUrl = findUrl(text);
-				if (extractedUrl) {
-					if (isSpotifyShortLink(extractedUrl)) {
-						editForm.from = extractedUrl;
-						const expandedUrl = await expandSpotifyUrl(extractedUrl, true);
-						if (!expandedUrl) return;
-						extractedUrl = expandedUrl;
-					}
-					editForm.from = extractedUrl;
-					await fetchUrlPreview(extractedUrl, true);
-					toast.success('URL pasted!', { description: 'Spotify URL extracted from clipboard' });
-				} else {
-					showErrorDialog(
-						strings.ErrorClipboardNoSpotifyURLTitle,
-						strings.ErrorClipboardNoSpotifyURLDesc,
-						strings.ErrorClipboardNoSpotifyURLIcon
-					);
-				}
-			} else {
-				showErrorDialog(strings.ErrorClipboardPermTitle, strings.ErrorClipboardPermissionDesc);
+			const text = await navigator.clipboard.readText();
+			const ok = await applyPastedUrl(text, true);
+			if (ok) {
+				toast.success('URL pasted!', { description: 'Spotify URL extracted from clipboard' });
 			}
 		} catch (e) {
 			const errText = String(e).toLowerCase();
 			if (errText.includes('function') && isFirefox) {
-				toast.error('Firefox does not support clipboard access — paste manually.');
+				toast.error('Firefox does not support clipboard button — paste directly in the field.');
 			} else if (isIOS) {
-				toast.error('iOS Safari does not support clipboard access — paste manually.');
+				toast.error('iOS Safari does not support clipboard button — paste directly in the field.');
 			} else {
-				toast.error('Could not read clipboard.');
+				toast.error('Could not read clipboard — paste directly in the field.');
 			}
 		}
 	}
 
 	function handleSlugInput(event) {
+		createFormError = '';
 		slug = sanitizeCustomSlug(event.currentTarget.value);
+		checkCreateSlugAvailability(slug);
 	}
 
 	function handleEditSlugInput(event) {
+		editFormError = '';
 		editForm.id_url = sanitizeCustomSlug(event.currentTarget.value);
 	}
 
 	async function handleUrlInput() {
+		createFormError = '';
 		if (from) {
 			const extractedUrl = findUrl(from);
 			if (extractedUrl) {
@@ -624,7 +676,7 @@
 					clearTimeout(urlPreviewTimeout);
 					urlPreviewTimeout = setTimeout(() => {
 						fetchUrlPreview(extractedUrl, false);
-					}, 500);
+					}, 400);
 				}
 			}
 		} else {
@@ -634,6 +686,7 @@
 	}
 
 	async function handleEditUrlInput() {
+		editFormError = '';
 		if (editForm.from) {
 			const extractedUrl = findUrl(editForm.from);
 			if (extractedUrl) {
@@ -652,7 +705,7 @@
 					clearTimeout(editUrlPreviewTimeout);
 					editUrlPreviewTimeout = setTimeout(() => {
 						fetchUrlPreview(extractedUrl, true);
-					}, 500);
+					}, 400);
 				}
 			}
 		} else {
@@ -661,29 +714,37 @@
 		}
 	}
 
+	function openCreateDialog() {
+		createFormError = '';
+		createDialogOpen = true;
+	}
+
 	async function createLink() {
+		createFormError = '';
 		const extractedUrl = findUrl(from);
 		if (extractedUrl) from = extractedUrl;
 
 		if (!from.trim()) {
-			showErrorDialog(
-				strings.ErrorCreatedRecordNoInputTitle,
-				strings.ErrorCreatedRecordNoInputDesc,
-				'fluent-emoji:face-with-monocle'
-			);
+			createFormError = strings.ErrorCreatedRecordNoInputDesc;
+			return;
+		}
+
+		if (isCustomSlugProvided && sanitizedSlug.length < 4) {
+			createFormError = strings.SlugMinChars;
+			return;
+		}
+
+		if (sanitizedSlug && isReservedRootSlug(sanitizedSlug)) {
+			createFormError = strings.SlugReserved;
+			return;
+		}
+
+		if (!turnstileToken) {
+			createFormError = 'please complete the verification challenge before creating a link.';
 			return;
 		}
 
 		const finalSlug = sanitizedSlug.trim() || preGeneratedUrlId;
-
-		if (sanitizedSlug && isReservedRootSlug(sanitizedSlug)) {
-			showErrorDialog(
-				strings.ErrorCustomShortIdRouteTitle,
-				strings.ErrorCustomShortIdRouteDesc,
-				strings.ErrorCustomShortIdRouteIcon
-			);
-			return;
-		}
 
 		loading = true;
 		try {
@@ -693,42 +754,29 @@
 				body: JSON.stringify({
 					from: from.trim(),
 					slug: finalSlug,
-					subdomain: selected.value,
-					turnstileToken,
-					users: user?.id
+					subdomain: selected,
+					turnstileToken
 				})
 			});
 
 			if (!res.ok) {
-				const errorText = await res.text();
-				createDialogOpen = false;
+				const errBody = await res.json().catch(() => null);
+				const errMsg = errBody?.message || '';
 
 				if (res.status === 409) {
-					showErrorDialog(
-						strings.ErrorCustomShortIdExistsTitle,
-						strings.ErrorCustomShortIdExistsDesc,
-						strings.ErrorCustomShortIdExistsIcon
-					);
+					slugAvailable = false;
+					createFormError = `"${finalSlug}" is already taken — choose a different slug.`;
 				} else if (res.status === 400) {
-					let errorDetails = errorText;
-					try {
-						errorDetails = JSON.stringify(JSON.parse(errorText), null, 2);
-					} catch {
-						// Keep plain text details
-					}
-					showErrorDialog(
-						strings.ErrorTurnstileValidationTitle,
-						strings.ErrorTurnstileValidationDesc,
-						strings.ErrorTurnstileValidationIcon,
-						errorDetails
-					);
+					createFormError =
+						errMsg || 'verification or input check failed — please retry the challenge.';
+					turnstileToken = '';
 					try {
 						reset?.();
 					} catch (resetErr) {
 						console.warn('[Dashboard] Turnstile reset skipped:', resetErr);
 					}
 				} else {
-					throw new Error(errorText);
+					createFormError = errMsg || 'failed to create link — please try again.';
 				}
 				return;
 			}
@@ -743,10 +791,13 @@
 
 			from = '';
 			slug = '';
-			selected = { value: 'sptfy.in', label: 'sptfy.in' };
+			selected = 'sptfy.in';
 			urlPreview = null;
 			previewLoading = false;
+			createFormError = '';
+			resetSlugCheckState();
 			createDialogOpen = false;
+			turnstileToken = '';
 
 			try {
 				preGeneratedUrlId = await generateRandomURL();
@@ -765,18 +816,17 @@
 			});
 		} catch (err) {
 			console.error('Create link error:', err);
-			createDialogOpen = false;
-			showErrorDialog(strings.ErrorCreateRecordTitle, strings.ErrorCreateRecordDesc);
+			createFormError = 'network error while creating link — please try again.';
 		} finally {
 			loading = false;
 		}
 	}
 
 	async function copyLink(item) {
-		const { href } = formatShortUrlParts(item);
+		const { href, display } = formatShortUrlParts(item);
 		try {
 			await navigator.clipboard.writeText(href);
-			toast.success('Copied to clipboard', { description: formatShortUrlParts(item).display });
+			toast.success('Copied to clipboard', { description: display });
 		} catch (e) {
 			console.error('Copy failed', e);
 			toast.error('Failed to copy');
@@ -788,27 +838,10 @@
 	}
 
 	async function refreshLinks() {
-		try {
-			const res = await fetch('/api/links?perPage=50&page=1');
-			if (res.ok) {
-				const payload = await res.json();
-				items = payload.items || [];
-				currentPage = payload.page || 1;
-				totalPages = payload.totalPages || 1;
-				totalItems = payload.totalItems || 0;
-
-				clearAllPreviewCache();
-				linkPreviews.clear();
-				previewsLoading.clear();
-				await fetchLinkPreviews();
-				toast.success('Links refreshed');
-			} else {
-				toast.error('Failed to refresh links');
-			}
-		} catch (error) {
-			console.error('[Dashboard] Failed to refresh links:', error);
-			toast.error('Failed to refresh links');
-		}
+		clearAllPreviewCache();
+		linkPreviews.clear();
+		previewsLoading.clear();
+		await queryLinksFromServer(1, { showToast: true });
 	}
 
 	async function loadMore() {
@@ -817,7 +850,7 @@
 		loadingMore = true;
 		try {
 			const nextPage = currentPage + 1;
-			const res = await fetch(`/api/links?perPage=50&page=${nextPage}`);
+			const res = await fetch(buildLinksQueryUrl(nextPage));
 			if (res.ok) {
 				const payload = await res.json();
 				const newItems = payload.items || [];
@@ -825,12 +858,7 @@
 				currentPage = payload.page;
 				totalPages = payload.totalPages;
 				totalItems = payload.totalItems;
-
-				for (const item of newItems) {
-					if (item.from && item.from.includes('open.spotify.com')) {
-						fetchUrlPreview(item.from, false, item.id);
-					}
-				}
+				await fetchLinkPreviews(newItems);
 			} else {
 				toast.error('Failed to load more links');
 			}
@@ -842,8 +870,9 @@
 		}
 	}
 
-	function toggleEditMode(checked) {
-		if (!checked) clearSelection();
+	function toggleSelectionMode() {
+		selectionMode = !selectionMode;
+		if (!selectionMode) clearSelection();
 	}
 
 	function toggleViewMode() {
@@ -853,13 +882,12 @@
 
 	function startEditing(item) {
 		editingItem = item;
+		editFormError = '';
+		const matchedDomain = domainList.find((d) => d.value === item.subdomain)?.value || 'sptfy.in';
 		editForm = {
 			from: item.from,
 			id_url: item.id_url,
-			subdomain: domainList.find((d) => d.value === item.subdomain) || {
-				value: 'sptfy.in',
-				label: 'sptfy.in'
-			}
+			subdomain: matchedDomain
 		};
 		if (item.from) fetchUrlPreview(item.from, true);
 		editOpen = true;
@@ -868,10 +896,11 @@
 	function cancelEdit() {
 		editingItem = null;
 		editOpen = false;
+		editFormError = '';
 		editForm = {
 			from: '',
 			id_url: '',
-			subdomain: { value: 'sptfy.in', label: 'sptfy.in' }
+			subdomain: 'sptfy.in'
 		};
 		editUrlPreview = null;
 		editPreviewLoading = false;
@@ -896,6 +925,7 @@
 
 			items = items.filter((item) => item.id !== itemToDelete.id);
 			totalItems = Math.max(0, totalItems - 1);
+			selectedItems.delete(itemToDelete.id);
 			linkPreviews.delete(itemToDelete.id);
 			clearCachedPreview(itemToDelete.id);
 
@@ -969,6 +999,7 @@
 				clearCachedPreview(id);
 			}
 			clearSelection();
+			selectionMode = false;
 
 			if (result.deleted.length > 0) {
 				toast.success(
@@ -995,29 +1026,42 @@
 
 	async function saveEdit() {
 		if (!editingItem) return;
+		editFormError = '';
 
+		const finalEditSlug = sanitizedEditSlug.trim();
+		if (finalEditSlug && finalEditSlug.length < 4) {
+			editFormError = strings.SlugMinChars;
+			return;
+		}
+		if (finalEditSlug && isReservedRootSlug(finalEditSlug)) {
+			editFormError = strings.SlugReserved;
+			return;
+		}
+
+		editSaving = true;
 		try {
-			const finalEditSlug = sanitizedEditSlug.trim();
-			if (finalEditSlug && isReservedRootSlug(finalEditSlug)) {
-				toast.error('Cannot use reserved route names');
-				return;
-			}
-
 			const res = await fetch(`/api/links/${editingItem.id}`, {
 				method: 'PATCH',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
 					from: editForm.from,
 					id_url: finalEditSlug,
-					subdomain: editForm.subdomain.value
+					subdomain: editForm.subdomain
 				})
 			});
 
 			if (!res.ok) {
-				const errorText = await res.text();
-				if (res.status === 409) throw new Error('Slug already taken');
-				if (res.status === 403) throw new Error('Not authorized to edit this link');
-				throw new Error(`Update failed: ${errorText}`);
+				const errBody = await res.json().catch(() => null);
+				if (res.status === 409) {
+					editFormError = `"${finalEditSlug}" is already taken — choose a different slug.`;
+					return;
+				}
+				if (res.status === 403) {
+					editFormError = 'not authorized to edit this link.';
+					return;
+				}
+				editFormError = errBody?.message || 'update failed — please check your inputs.';
+				return;
 			}
 
 			const updatedRecord = await res.json();
@@ -1033,11 +1077,15 @@
 				fetchUrlPreview(editForm.from, false, editingItem.id);
 			}
 
-			toast.success('Link updated!', { description: `Updated ${editForm.id_url}` });
+			toast.success('Link updated!', {
+				description: `Updated ${formatShortUrlParts(updatedRecord).display}`
+			});
 			cancelEdit();
 		} catch (error) {
 			console.error('Failed to save edit:', error);
-			toast.error(`Failed to update link: ${error.message}`);
+			editFormError = 'network error while saving changes.';
+		} finally {
+			editSaving = false;
 		}
 	}
 
@@ -1045,11 +1093,7 @@
 		if (!Array.isArray(createdLinks) || createdLinks.length === 0) return;
 		items = [...createdLinks, ...items];
 		totalItems += createdLinks.length;
-		for (const item of createdLinks) {
-			if (item.from && item.id) {
-				fetchUrlPreview(item.from, false, item.id);
-			}
-		}
+		fetchLinkPreviews(createdLinks);
 	}
 </script>
 
@@ -1064,36 +1108,6 @@
 	disabled={maintenanceActive}
 	onCreated={handlePlaylistsCreated}
 />
-
-<!-- Error Dialog -->
-<AlertDialog.Root bind:open={isError}>
-	<AlertDialog.Content class="z-[60]">
-		<AlertDialog.Header>
-			<div
-				class="align-center m-auto flex min-h-[100px] w-[100px] flex-col justify-center text-center"
-			>
-				<iconify-icon icon={errorIcon} class="m-auto block text-center" width="96" alt="emoji"
-				></iconify-icon>
-			</div>
-			<AlertDialog.Title class="text-center">{alertDialogTitle}</AlertDialog.Title>
-			<AlertDialog.Description class="whitespace-pre-line text-center">
-				{alertDialogDescription}
-				{#if alertDialogDetails}
-					<details class="mt-3 text-left">
-						<summary class="cursor-pointer text-xs font-semibold">Technical Details</summary>
-						<pre
-							class="mt-2 max-h-40 overflow-auto rounded-lg bg-muted p-2 text-[11px]">{alertDialogDetails}</pre>
-					</details>
-				{/if}
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Action class="min-w-full font-semibold" onclick={() => (isError = false)}>
-				okay, got it
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
 
 <!-- Delete Confirmation Dialog -->
 <AlertDialog.Root bind:open={deleteConfirmOpen}>
@@ -1173,6 +1187,17 @@
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="grid gap-4 py-3">
+			{#if createFormError}
+				<div
+					role="alert"
+					class="rd-squircle flex items-start gap-2 rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-xs font-medium text-error"
+				>
+					<iconify-icon icon="lucide:alert-circle" width="15" class="mt-0.5 shrink-0"
+					></iconify-icon>
+					<span>{createFormError}</span>
+				</div>
+			{/if}
+
 			<div class="grid gap-2">
 				<label for="url" class="text-xs font-semibold text-rd-ink-soft">spotify URL</label>
 				<div class="flex gap-2">
@@ -1225,56 +1250,77 @@
 									/>
 								{:else}
 									<div class="flex h-full w-full items-center justify-center text-rd-muted">
-										<iconify-icon icon="mdi:music" width="22"></iconify-icon>
+										<iconify-icon icon="lucide:music-2" width="20"></iconify-icon>
 									</div>
 								{/if}
 							</div>
 							<div class="min-w-0 flex-1">
 								<div class="truncate text-sm font-semibold">{urlPreview.title}</div>
 								<div class="truncate text-xs text-rd-muted">{urlPreview.subtitle}</div>
-								<div class="text-[11px] capitalize text-primary">{urlPreview.type}</div>
 							</div>
-							<iconify-icon icon="mdi:check-circle" width="16" class="shrink-0 text-success"
+							<iconify-icon icon="lucide:check" width="16" class="shrink-0 text-primary"
 							></iconify-icon>
 						</div>
 					</div>
 				{/if}
 			</div>
 
-			<div class="grid gap-2">
-				<label for="slug" class="text-xs font-semibold text-rd-ink-soft"
-					>custom slug (optional)</label
-				>
-				<Input
-					id="slug"
-					type="text"
-					placeholder={`custom-slug (optional, or ${preGeneratedUrlId})`}
-					bind:value={slug}
-					oninput={handleSlugInput}
-					minlength="4"
-					maxlength="80"
-					class="rounded-2xl"
-				/>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<div class="grid gap-2">
+					<label for="domain" class="text-xs font-semibold text-rd-ink-soft">domain</label>
+					<Select.Root type="single" name="createDomainSelect" bind:value={selected}>
+						<Select.Trigger class="rounded-2xl">
+							{selectedLabel}
+						</Select.Trigger>
+						<Select.Portal>
+							<Select.Content>
+								<Select.Group>
+									<Select.Label>available domains</Select.Label>
+									{#each domainList as domain (domain.value)}
+										<Select.Item value={domain.value} label={domain.label}>
+											{domain.label}
+										</Select.Item>
+									{/each}
+								</Select.Group>
+							</Select.Content>
+						</Select.Portal>
+					</Select.Root>
+				</div>
+
+				<div class="grid gap-2">
+					<label for="slug" class="text-xs font-semibold text-rd-ink-soft"
+						>custom slug (optional)</label
+					>
+					<Input
+						id="slug"
+						type="text"
+						placeholder={preGeneratedUrlId || 'random slug'}
+						bind:value={slug}
+						oninput={handleSlugInput}
+						minlength="4"
+						maxlength="80"
+						class="rounded-2xl"
+					/>
+				</div>
 			</div>
 
-			<div class="grid gap-2">
-				<label for="domain" class="text-xs font-semibold text-rd-ink-soft">subdomain</label>
-				<Select.Root portal={null} bind:value={selected}>
-					<Select.Trigger class="rounded-2xl">
-						{selected?.label || 'Select domain'}
-					</Select.Trigger>
-					<Select.Content>
-						<Select.Group>
-							<Select.Label>Available domains</Select.Label>
-							{#each domainList as domain (domain.value)}
-								<Select.Item value={domain} label={domain.label}>
-									{domain.label}
-								</Select.Item>
-							{/each}
-						</Select.Group>
-					</Select.Content>
-				</Select.Root>
-			</div>
+			{#if isCustomSlugProvided}
+				<p class="-mt-2 text-xs font-medium">
+					{#if sanitizedSlug.length < 4}
+						<span class="text-error">{strings.SlugMinChars}</span>
+					{:else if reservedSlug}
+						<span class="text-error">{strings.SlugReserved}</span>
+					{:else if slugChecking}
+						<span class="text-warning">{strings.SlugChecking}</span>
+					{:else if slugCheckError}
+						<span class="text-warning">{strings.SlugCheckFailed}</span>
+					{:else if slugAvailable === true}
+						<span class="text-success">{selectedLabel}/{sanitizedSlug} is available</span>
+					{:else if slugAvailable === false}
+						<span class="text-error">{strings.SlugTaken}</span>
+					{/if}
+				</p>
+			{/if}
 
 			<div class="max-h-[64px] max-w-[300px]">
 				<Turnstile
@@ -1286,6 +1332,7 @@
 					bind:reset
 					on:callback={(event) => {
 						turnstileToken = event.detail.token;
+						createFormError = '';
 					}}
 					on:error={(event) => {
 						console.error('Turnstile error:', event.detail);
@@ -1300,10 +1347,16 @@
 			<Button variant="outline" onclick={() => (createDialogOpen = false)}>cancel</Button>
 			<Button
 				onclick={createLink}
-				disabled={loading || maintenanceActive}
+				disabled={createSubmitDisabled}
 				class="rd-squircle rd-shadow-submit rounded-xl bg-primary font-bold text-rd-on-accent"
 			>
-				{maintenanceActive ? 'maintenance...' : loading ? 'creating...' : 'create link'}
+				{maintenanceActive
+					? 'maintenance...'
+					: loading
+						? 'creating...'
+						: !turnstileToken
+							? 'verifying...'
+							: 'create link'}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -1340,7 +1393,8 @@
 					<span
 						class="rd-squircle rd-shadow-lift inline-flex -rotate-2 items-center rounded-full bg-rd-yellow px-2.5 py-0.5 text-[11px] font-extrabold text-rd-on-accent"
 					>
-						{totalItems || items.length} links
+						{totalItems || items.length}
+						{(totalItems || items.length) === 1 ? 'link' : 'links'}
 					</span>
 				</div>
 				<div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-rd-muted">
@@ -1360,23 +1414,28 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
-			<div
-				class="rd-squircle rd-shadow-inset flex h-9 items-center gap-2 rounded-xl border border-border bg-background/25 px-3"
+			<button
+				type="button"
+				onclick={toggleSelectionMode}
+				aria-pressed={selectionMode}
+				title="Select multiple links for bulk delete"
+				class="rd-squircle inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition {selectionMode
+					? 'rd-tab-active text-primary'
+					: 'rd-tab-inactive'}"
 			>
-				<Switch id="edit-mode" bind:checked={editMode} onCheckedChange={toggleEditMode} />
-				<Label for="edit-mode" class="cursor-pointer text-xs font-semibold text-rd-ink-soft">
-					edit
-				</Label>
-			</div>
+				<iconify-icon icon="lucide:list-checks" width="15"></iconify-icon>
+				<span>{selectionMode ? 'selecting' : 'select'}</span>
+			</button>
 
 			<button
 				type="button"
 				onclick={toggleViewMode}
 				title={viewMode === 'card' ? 'Switch to list view' : 'Switch to card view'}
-				class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 w-9 items-center justify-center rounded-xl border border-secondary/20 bg-secondary/20 text-secondary-foreground transition"
+				class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 items-center gap-1.5 rounded-xl border border-secondary/20 bg-secondary/20 px-3 text-xs font-semibold text-secondary-foreground transition"
 			>
-				<iconify-icon icon={viewMode === 'card' ? 'lucide:list' : 'lucide:grid-2x2'} width="16"
+				<iconify-icon icon={viewMode === 'card' ? 'lucide:list' : 'lucide:grid-2x2'} width="15"
 				></iconify-icon>
+				<span class="hidden sm:inline">{viewMode === 'card' ? 'list' : 'grid'}</span>
 			</button>
 
 			<button
@@ -1385,7 +1444,11 @@
 				title="Refresh links"
 				class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 w-9 items-center justify-center rounded-xl border border-secondary/20 bg-secondary/20 text-secondary-foreground transition"
 			>
-				<iconify-icon icon="lucide:refresh-cw" width="15"></iconify-icon>
+				<iconify-icon
+					icon="lucide:refresh-cw"
+					width="15"
+					class={searchingServer ? 'animate-spin' : ''}
+				></iconify-icon>
 			</button>
 
 			<button
@@ -1396,12 +1459,12 @@
 				class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 items-center gap-1.5 rounded-xl border border-secondary/20 bg-secondary/20 px-3 text-xs font-semibold text-secondary-foreground transition disabled:opacity-50"
 			>
 				<iconify-icon icon="lucide:list-music" width="15"></iconify-icon>
-				<span class="hidden sm:inline">import playlists</span>
+				<span class="hidden sm:inline">import</span>
 			</button>
 
 			<button
 				type="button"
-				onclick={() => (createDialogOpen = true)}
+				onclick={openCreateDialog}
 				disabled={maintenanceActive}
 				class="rd-squircle rd-shadow-submit inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-bold text-rd-on-accent transition hover:brightness-105 disabled:opacity-50"
 			>
@@ -1426,15 +1489,16 @@
 	<section class="rd-squircle rd-shadow-panel rounded-2xl border border-border bg-card p-5">
 		<!-- Search, Sort, and Bulk Actions Toolbar -->
 		<div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="flex flex-1 flex-wrap items-center gap-2">
 				<div
-					class="inverseShadow has-[input:focus]:rd-shadow-focus flex h-9 w-full items-center gap-2 rounded-xl border border-border bg-background/20 px-3 sm:w-64"
+					class="inverseShadow has-[input:focus]:rd-shadow-focus flex h-9 w-full items-center gap-2 rounded-xl border border-border bg-background/20 px-3 sm:w-72"
 				>
 					<iconify-icon icon="lucide:search" width="14" class="text-rd-muted"></iconify-icon>
 					<input
 						type="search"
 						bind:value={searchQuery}
-						placeholder="search slug, title, or url..."
+						oninput={handleSearchInput}
+						placeholder="search slug, subdomain, or url..."
 						aria-label="search your links"
 						class="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/55"
 					/>
@@ -1444,10 +1508,10 @@
 					{#each SORT_OPTIONS as opt (opt.value)}
 						<button
 							type="button"
-							onclick={() => (sortBy = opt.value)}
-							class="rd-squircle h-8 rounded-xl px-2.5 text-[11px] font-semibold transition {sortBy ===
+							onclick={() => handleSortChange(opt.value)}
+							class="rd-squircle h-8 rounded-xl px-3 text-[11px] font-semibold transition {sortBy ===
 							opt.value
-								? 'rd-tab-active'
+								? 'rd-tab-active text-primary'
 								: 'rd-tab-inactive'}"
 						>
 							{opt.label}
@@ -1456,8 +1520,10 @@
 				</div>
 			</div>
 
-			{#if editMode && items.length > 0}
-				<div class="flex items-center gap-2.5">
+			{#if selectionMode && items.length > 0}
+				<div
+					class="rd-squircle rd-shadow-inset flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-background/30 px-3 py-1.5"
+				>
 					<label class="flex cursor-pointer items-center gap-2 text-xs text-rd-ink-soft">
 						<input
 							type="checkbox"
@@ -1465,28 +1531,37 @@
 							onchange={toggleSelectAll}
 							class="h-4 w-4 cursor-pointer rounded border-2 border-muted-foreground bg-background accent-primary"
 						/>
-						<span>select all</span>
+						<span>select all ({selectedItems.size})</span>
 					</label>
-					{#if hasSelection}
-						<Button
-							variant="destructive"
-							size="sm"
-							onclick={confirmBulkDelete}
-							class="h-8 gap-1 rounded-xl text-xs"
-							disabled={selectedItems.size > 5}
-						>
-							<Trash2 class="h-3.5 w-3.5" />
-							<span>delete ({selectedItems.size})</span>
-						</Button>
-						{#if selectedItems.size > 5}
-							<span class="text-xs text-error">max 5</span>
+					<div class="flex items-center gap-2">
+						{#if hasSelection}
+							<Button
+								variant="destructive"
+								size="sm"
+								onclick={confirmBulkDelete}
+								class="h-7 gap-1 rounded-lg text-xs"
+								disabled={selectedItems.size > 5}
+							>
+								<Trash2 class="h-3.5 w-3.5" />
+								<span>delete ({selectedItems.size})</span>
+							</Button>
+							{#if selectedItems.size > 5}
+								<span class="text-xs text-error">max 5</span>
+							{/if}
 						{/if}
-					{/if}
+						<button
+							type="button"
+							onclick={toggleSelectionMode}
+							class="text-xs font-semibold text-rd-muted hover:text-foreground"
+						>
+							done
+						</button>
+					</div>
 				</div>
 			{/if}
 		</div>
 
-		{#if items.length === 0}
+		{#if items.length === 0 && !searchQuery.trim()}
 			<div class="flex flex-col items-center justify-center py-12 text-center">
 				<div
 					class="rd-squircle rd-shadow-inset mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rd-chip text-rd-muted"
@@ -1502,7 +1577,7 @@
 				<div class="mt-4 flex flex-wrap justify-center gap-2">
 					<button
 						type="button"
-						onclick={() => (createDialogOpen = true)}
+						onclick={openCreateDialog}
 						disabled={maintenanceActive}
 						class="rd-squircle rd-shadow-submit inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-rd-on-accent"
 					>
@@ -1525,7 +1600,10 @@
 				<p class="text-sm font-semibold text-foreground">no links match "{searchQuery}"</p>
 				<button
 					type="button"
-					onclick={() => (searchQuery = '')}
+					onclick={() => {
+						searchQuery = '';
+						queryLinksFromServer(1);
+					}}
 					class="rd-squircle rd-shadow-raised hover:rd-shadow-inset mt-3 rounded-xl border border-secondary/20 bg-secondary/20 px-3 py-1.5 text-xs font-semibold text-secondary-foreground"
 				>
 					clear search
@@ -1533,7 +1611,7 @@
 			</div>
 		{:else}
 			{#if viewMode === 'card'}
-				<!-- Card View -->
+				<!-- Card View (tactile, full-width inset URL bar, direct Edit & Delete) -->
 				<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
 					{#each displayedItems as item (item.id)}
 						{@const short = formatShortUrlParts(item)}
@@ -1541,33 +1619,26 @@
 						{@const meta = getSpotifyTypeMeta(item.from)}
 						{@const qrUrl = generateQrDataUrl(short.href)}
 						<article
-							class="rd-squircle rd-shadow-inset relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-border bg-background/30 p-4 transition hover:border-primary/40 {editMode &&
+							class="rd-squircle rd-shadow-panel relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-border bg-background/35 p-4 transition hover:border-secondary/60 {selectionMode &&
 							selectedItems.has(item.id)
 								? 'ring-2 ring-primary'
 								: ''}"
 						>
-							{#if editMode}
-								<div class="absolute left-3 top-3 z-20">
+							<!-- Top Preview Row -->
+							<div class="flex items-center gap-3">
+								{#if selectionMode}
 									<input
 										type="checkbox"
 										checked={selectedItems.has(item.id)}
 										onchange={() => toggleSelectItem(item.id)}
 										aria-label="select {short.display}"
-										class="h-4 w-4 cursor-pointer rounded border-2 border-muted-foreground bg-background accent-primary"
+										class="h-4 w-4 shrink-0 cursor-pointer rounded border-2 border-muted-foreground bg-background accent-primary"
 									/>
-								</div>
-							{/if}
+								{/if}
 
-							{#if preview?.accentColor}
 								<div
-									class="pointer-events-none absolute bottom-0 right-0 top-0 w-1 opacity-70 blur-md"
-									style={`background-color: ${preview.accentColor};`}
-								></div>
-							{/if}
-
-							<!-- Preview Row -->
-							<div class="mb-3 flex items-center gap-3 {editMode ? 'pl-6' : ''}">
-								<div class="rd-squircle h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-rd-chip">
+									class="rd-squircle rd-shadow-raised h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-rd-chip"
+								>
 									{#if preview?.image}
 										<img
 											src={preview.image}
@@ -1585,99 +1656,97 @@
 								</div>
 
 								<div class="min-w-0 flex-1">
-									<p class="truncate text-sm font-bold text-foreground">
+									<p
+										class="truncate text-sm font-bold text-foreground"
+										title={preview?.title || short.slug}
+									>
 										{preview?.title || short.slug}
 									</p>
-									<p class="truncate text-xs text-rd-muted">
+									<p class="truncate text-xs text-rd-muted" title={item.from}>
 										{preview?.subtitle || item.from}
 									</p>
-									<span
-										class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-primary"
-									>
-										<iconify-icon icon={meta.icon} width="10"></iconify-icon>
-										{preview?.type || meta.label}
-									</span>
+									<div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-rd-muted">
+										<span class="inline-flex items-center gap-1 font-semibold text-primary">
+											<span class="inline-block h-1.5 w-1.5 rounded-full bg-primary"></span>
+											{preview?.type || meta.label}
+										</span>
+										{#if item.created}
+											<span>·</span>
+											<span class="tabular-nums">{formatCardDate(item.created)}</span>
+										{/if}
+									</div>
 								</div>
 							</div>
 
-							<!-- Short URL + Actions -->
-							<div class="mb-3 flex items-center justify-between gap-2">
-								<a
-									href={`/${encodeURIComponent(short.slug)}`}
-									target="_blank"
-									rel="noopener noreferrer"
-									class="min-w-0 flex-1 truncate font-mono text-xs font-semibold text-foreground no-underline hover:text-primary hover:outline-none"
-									title={short.display}
+							<!-- Full-width Inset Short URL Bar -->
+							<a
+								href={`/${encodeURIComponent(short.slug)}`}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="rd-shadow-inset block truncate rounded-xl bg-background/50 px-3 py-2 font-mono text-xs font-semibold text-foreground no-underline transition hover:text-primary hover:outline-none"
+								title={short.display}
+							>
+								<span class="text-rd-muted">{short.host}/</span><span class="text-primary"
+									>{short.slug}</span
 								>
-									<span class="text-rd-muted">{short.host}/</span><span class="text-primary"
-										>{short.slug}</span
-									>
+							</a>
+
+							<!-- Footer: Click Stats + Direct Actions (Edit, Copy, QR, Delete) -->
+							<div class="flex items-center justify-between gap-2">
+								<a
+									href={`/${encodeURIComponent(short.slug)}/s`}
+									class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 items-center gap-1.5 rounded-lg bg-rd-chip px-2.5 text-xs font-bold tabular-nums leading-none text-rd-ink-soft no-underline transition hover:text-primary hover:outline-none"
+									title="View link analytics"
+								>
+									<iconify-icon
+										icon="lucide:bar-chart-2"
+										width="13"
+										class="block shrink-0 text-primary"
+									></iconify-icon>
+									<span>{(item.utm_view || 0).toLocaleString()}</span>
 								</a>
 
-								<div class="flex shrink-0 items-center gap-1">
-									{#if editMode}
-										<Button
-											variant="ghost"
-											size="sm"
-											onclick={() => startEditing(item)}
-											class="h-7 w-7 rounded-lg p-0"
-											title="Edit link"
-										>
-											<Edit class="h-3.5 w-3.5" />
-										</Button>
-									{/if}
-									<Button
-										variant="ghost"
-										size="sm"
+								<div class="flex shrink-0 items-center gap-1.5">
+									<button
+										type="button"
+										onclick={() => startEditing(item)}
+										class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rd-chip text-rd-ink-soft transition hover:text-foreground"
+										title="Edit link"
+										aria-label="Edit {short.display}"
+									>
+										<Edit class="h-3.5 w-3.5" />
+									</button>
+									<button
+										type="button"
 										onclick={() => copyLink(item)}
-										class="h-7 w-7 rounded-lg p-0"
+										class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rd-chip text-rd-ink-soft transition hover:text-foreground"
 										title="Copy link"
+										aria-label="Copy {short.display}"
 									>
 										<Copy class="h-3.5 w-3.5" />
-									</Button>
+									</button>
 									<QrDrawer
 										{qrUrl}
 										shortIdDisplay={short.slug}
-										iconWidth="15"
-										triggerClass="h-7 w-7 rounded-lg p-0"
+										iconWidth="14"
+										triggerClass="rd-squircle rd-shadow-raised hover:rd-shadow-inset h-8 w-8 rounded-lg bg-rd-chip p-0 text-rd-ink-soft hover:text-foreground"
 									/>
-									<Button
-										variant="ghost"
-										size="sm"
-										onclick={() => openLink(item)}
-										class="h-7 w-7 rounded-lg p-0"
-										title="Open link"
+									<button
+										type="button"
+										onclick={() => confirmDelete(item)}
+										class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rd-chip text-rd-ink-soft transition hover:text-error"
+										title="Delete link"
+										aria-label="Delete {short.display}"
 									>
-										<ExternalLink class="h-3.5 w-3.5" />
-									</Button>
+										<Trash2 class="h-3.5 w-3.5" />
+									</button>
 								</div>
-							</div>
-
-							<!-- Meta Footer (aligned date icon + clickable stats link) -->
-							<div
-								class="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs text-rd-muted"
-							>
-								<span class="inline-flex items-center gap-1.5 leading-none">
-									<iconify-icon icon="lucide:calendar" width="12" class="block shrink-0"
-									></iconify-icon>
-									<span>{new Date(item.created).toLocaleDateString()}</span>
-								</span>
-
-								<a
-									href={`/${encodeURIComponent(short.slug)}/s`}
-									class="rd-squircle inline-flex items-center gap-1.5 rounded-lg bg-rd-chip px-2 py-1 text-xs font-semibold leading-none text-rd-ink-soft no-underline transition hover:bg-primary/15 hover:text-primary hover:outline-none"
-									title="View link analytics"
-								>
-									<iconify-icon icon="lucide:bar-chart-2" width="12" class="block shrink-0"
-									></iconify-icon>
-									<span>{item.utm_view || 0}</span>
-								</a>
 							</div>
 						</article>
 					{/each}
 				</div>
 			{:else}
-				<!-- List View -->
+				<!-- List View (mobile-friendly: visible click stats + direct Edit/Delete) -->
 				<div class="space-y-2">
 					{#each displayedItems as item (item.id)}
 						{@const short = formatShortUrlParts(item)}
@@ -1685,12 +1754,12 @@
 						{@const meta = getSpotifyTypeMeta(item.from)}
 						{@const qrUrl = generateQrDataUrl(short.href)}
 						<div
-							class="rd-squircle rd-shadow-inset flex items-center gap-2.5 rounded-2xl border border-border bg-background/30 p-2.5 transition hover:border-primary/40 sm:gap-3 sm:p-3 {editMode &&
+							class="rd-squircle rd-shadow-panel flex items-center gap-2.5 rounded-2xl border border-border bg-background/35 p-2.5 transition hover:border-secondary/60 sm:gap-3 sm:p-3 {selectionMode &&
 							selectedItems.has(item.id)
 								? 'ring-2 ring-primary'
 								: ''}"
 						>
-							{#if editMode}
+							{#if selectionMode}
 								<input
 									type="checkbox"
 									checked={selectedItems.has(item.id)}
@@ -1701,7 +1770,7 @@
 							{/if}
 
 							<div
-								class="rd-squircle h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-rd-chip sm:h-11 sm:w-11"
+								class="rd-squircle rd-shadow-raised h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-rd-chip sm:h-11 sm:w-11"
 							>
 								{#if preview?.image}
 									<img
@@ -1720,93 +1789,95 @@
 							</div>
 
 							<div class="flex min-w-0 flex-1 flex-col justify-center gap-1">
-								<div class="flex items-center gap-2">
+								<div class="flex items-center justify-between gap-2">
 									<span
 										class="min-w-0 flex-1 truncate text-sm font-semibold leading-tight"
 										title={preview?.title || item.from}
 									>
-										{preview?.title || item.from}
+										{preview?.title || short.slug}
 									</span>
 
-									<span
-										class="hidden shrink-0 rounded-full bg-rd-chip px-2 py-0.5 text-[10px] font-semibold capitalize text-primary sm:inline"
-									>
-										{preview?.type || meta.label}
-									</span>
-
-									<div class="flex shrink-0 items-center gap-0.5">
-										{#if editMode}
-											<Button
-												variant="ghost"
-												size="sm"
-												onclick={() => startEditing(item)}
-												class="h-7 w-7 p-0"
-												title="Edit link"
-											>
-												<Edit class="h-3.5 w-3.5" />
-											</Button>
-										{/if}
-										<Button
-											variant="ghost"
-											size="sm"
-											onclick={() => openLink(item)}
-											class="h-7 w-7 p-0"
-											title="Open link"
+									<div class="flex shrink-0 items-center gap-1">
+										<a
+											href={`/${encodeURIComponent(short.slug)}/s`}
+											class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-7 items-center gap-1 rounded-lg bg-rd-chip px-2 text-[11px] font-bold tabular-nums leading-none text-rd-ink-soft no-underline transition hover:text-primary hover:outline-none"
+											title="View link analytics"
 										>
-											<ExternalLink class="h-3.5 w-3.5" />
-										</Button>
+											<iconify-icon
+												icon="lucide:bar-chart-2"
+												width="12"
+												class="block shrink-0 text-primary"
+											></iconify-icon>
+											<span>{(item.utm_view || 0).toLocaleString()}</span>
+										</a>
+
+										<button
+											type="button"
+											onclick={() => startEditing(item)}
+											class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-7 w-7 items-center justify-center rounded-lg bg-rd-chip text-rd-ink-soft transition hover:text-foreground"
+											title="Edit link"
+											aria-label="Edit {short.display}"
+										>
+											<Edit class="h-3.5 w-3.5" />
+										</button>
+
+										<button
+											type="button"
+											onclick={() => confirmDelete(item)}
+											class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-7 w-7 items-center justify-center rounded-lg bg-rd-chip text-rd-ink-soft transition hover:text-error"
+											title="Delete link"
+											aria-label="Delete {short.display}"
+										>
+											<Trash2 class="h-3.5 w-3.5" />
+										</button>
 									</div>
 								</div>
 
 								<div class="flex items-center gap-1.5 text-rd-muted sm:gap-2">
-									<iconify-icon
-										icon="lucide:corner-down-right"
-										width="12"
-										class="block shrink-0 opacity-50"
-									></iconify-icon>
-
-									<span class="truncate font-mono text-xs font-medium text-primary sm:text-xs">
+									<a
+										href={`/${encodeURIComponent(short.slug)}`}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="min-w-0 truncate font-mono text-xs font-medium text-primary no-underline hover:underline hover:outline-none"
+										title={short.display}
+									>
 										{short.display}
-									</span>
+									</a>
 
-									<Button
-										variant="ghost"
-										size="sm"
+									<button
+										type="button"
 										onclick={() => copyLink(item)}
-										class="h-6 w-6 shrink-0 p-0"
+										class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-rd-muted transition hover:bg-rd-chip hover:text-foreground"
 										title="Copy link"
+										aria-label="Copy {short.display}"
 									>
 										<Copy class="h-3 w-3" />
-									</Button>
+									</button>
 
 									<QrDrawer
 										{qrUrl}
 										shortIdDisplay={short.slug}
 										iconWidth="13"
-										triggerClass="h-6 w-6 shrink-0 p-0"
+										triggerClass="h-6 w-6 shrink-0 p-0 text-rd-muted hover:text-foreground"
 									/>
+
+									<button
+										type="button"
+										onclick={() => openLink(item)}
+										class="hidden h-6 w-6 shrink-0 items-center justify-center rounded-md text-rd-muted transition hover:bg-rd-chip hover:text-foreground sm:inline-flex"
+										title="Open link"
+										aria-label="Open {short.display}"
+									>
+										<ExternalLink class="h-3 w-3" />
+									</button>
 
 									<div class="flex-1"></div>
 
-									<div class="hidden items-center gap-3 text-xs sm:flex">
-										<a
-											href={`/${encodeURIComponent(short.slug)}/s`}
-											class="inline-flex items-center gap-1 font-semibold leading-none text-rd-ink-soft no-underline hover:text-primary hover:outline-none"
-											title="View link analytics"
-										>
-											<iconify-icon icon="lucide:bar-chart-2" width="12" class="block shrink-0"
-											></iconify-icon>
-											<span>{item.utm_view || 0}</span>
-										</a>
-										<span
-											class="hidden items-center gap-1 leading-none md:inline-flex"
-											title="Created"
-										>
-											<iconify-icon icon="lucide:calendar" width="12" class="block shrink-0"
-											></iconify-icon>
-											<span>{new Date(item.created).toLocaleDateString()}</span>
+									{#if item.created}
+										<span class="hidden text-[11px] tabular-nums md:inline">
+											{formatCardDate(item.created)}
 										</span>
-									</div>
+									{/if}
 								</div>
 							</div>
 						</div>
@@ -1856,6 +1927,17 @@
 			</Dialog.Header>
 			{#if editingItem}
 				<div class="grid gap-4 py-3">
+					{#if editFormError}
+						<div
+							role="alert"
+							class="rd-squircle flex items-start gap-2 rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-xs font-medium text-error"
+						>
+							<iconify-icon icon="lucide:alert-circle" width="15" class="mt-0.5 shrink-0"
+							></iconify-icon>
+							<span>{editFormError}</span>
+						</div>
+					{/if}
+
 					<div class="grid gap-2">
 						<label for="edit-url" class="text-xs font-semibold text-rd-ink-soft"
 							>destination URL</label
@@ -1865,6 +1947,7 @@
 								id="edit-url"
 								type="url"
 								bind:value={editForm.from}
+								onpaste={handleEditInputPaste}
 								oninput={handleEditUrlInput}
 								placeholder={isExpandingEditUrl
 									? 'expanding link...'
@@ -1911,52 +1994,58 @@
 											/>
 										{:else}
 											<div class="flex h-full w-full items-center justify-center text-rd-muted">
-												<iconify-icon icon="mdi:music" width="22"></iconify-icon>
+												<iconify-icon icon="lucide:music-2" width="20"></iconify-icon>
 											</div>
 										{/if}
 									</div>
 									<div class="min-w-0 flex-1">
 										<div class="truncate text-sm font-semibold">{editUrlPreview.title}</div>
 										<div class="truncate text-xs text-rd-muted">{editUrlPreview.subtitle}</div>
-										<div class="text-[11px] capitalize text-primary">{editUrlPreview.type}</div>
 									</div>
-									<iconify-icon icon="mdi:check-circle" width="16" class="shrink-0 text-success"
+									<iconify-icon icon="lucide:check" width="16" class="shrink-0 text-primary"
 									></iconify-icon>
 								</div>
 							</div>
 						{/if}
 					</div>
 
-					<div class="grid gap-2">
-						<label for="edit-slug" class="text-xs font-semibold text-rd-ink-soft">slug</label>
-						<Input
-							id="edit-slug"
-							type="text"
-							bind:value={editForm.id_url}
-							oninput={handleEditSlugInput}
-							placeholder="custom-slug"
-							minlength="4"
-							maxlength="80"
-							class="rounded-2xl"
-						/>
-					</div>
+					<div class="grid gap-3 sm:grid-cols-2">
+						<div class="grid gap-2">
+							<label for="edit-subdomain" class="text-xs font-semibold text-rd-ink-soft"
+								>domain</label
+							>
+							<Select.Root type="single" name="editDomainSelect" bind:value={editForm.subdomain}>
+								<Select.Trigger class="rounded-2xl">
+									{editSubdomainLabel}
+								</Select.Trigger>
+								<Select.Portal>
+									<Select.Content>
+										<Select.Group>
+											<Select.Label>available domains</Select.Label>
+											{#each domainList as domain (domain.value)}
+												<Select.Item value={domain.value} label={domain.label}>
+													{domain.label}
+												</Select.Item>
+											{/each}
+										</Select.Group>
+									</Select.Content>
+								</Select.Portal>
+							</Select.Root>
+						</div>
 
-					<div class="grid gap-2">
-						<label for="edit-subdomain" class="text-xs font-semibold text-rd-ink-soft"
-							>subdomain</label
-						>
-						<Select.Root bind:value={editForm.subdomain}>
-							<Select.Trigger class="rounded-2xl">
-								{editForm.subdomain?.label || 'Select domain'}
-							</Select.Trigger>
-							<Select.Content>
-								{#each domainList as domain (domain.value)}
-									<Select.Item value={domain} label={domain.label}>
-										{domain.label}
-									</Select.Item>
-								{/each}
-							</Select.Content>
-						</Select.Root>
+						<div class="grid gap-2">
+							<label for="edit-slug" class="text-xs font-semibold text-rd-ink-soft">slug</label>
+							<Input
+								id="edit-slug"
+								type="text"
+								bind:value={editForm.id_url}
+								oninput={handleEditSlugInput}
+								placeholder="custom-slug"
+								minlength="4"
+								maxlength="80"
+								class="rounded-2xl"
+							/>
+						</div>
 					</div>
 				</div>
 				<Dialog.Footer class="flex justify-between">
@@ -1968,9 +2057,10 @@
 						<Button variant="outline" onclick={cancelEdit}>cancel</Button>
 						<Button
 							onclick={saveEdit}
+							disabled={editSaving}
 							class="rd-squircle rd-shadow-submit rounded-xl bg-primary font-bold text-rd-on-accent"
 						>
-							save changes
+							{editSaving ? 'saving...' : 'save changes'}
 						</Button>
 					</div>
 				</Dialog.Footer>
@@ -1990,6 +2080,17 @@
 			</Drawer.Header>
 			{#if editingItem}
 				<div class="space-y-4 px-4 pb-4">
+					{#if editFormError}
+						<div
+							role="alert"
+							class="rd-squircle flex items-start gap-2 rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-xs font-medium text-error"
+						>
+							<iconify-icon icon="lucide:alert-circle" width="15" class="mt-0.5 shrink-0"
+							></iconify-icon>
+							<span>{editFormError}</span>
+						</div>
+					{/if}
+
 					<div class="grid gap-2">
 						<label for="drawer-edit-url" class="text-xs font-semibold text-rd-ink-soft"
 							>destination URL</label
@@ -1999,6 +2100,7 @@
 								id="drawer-edit-url"
 								type="url"
 								bind:value={editForm.from}
+								onpaste={handleEditInputPaste}
 								oninput={handleEditUrlInput}
 								placeholder={isExpandingEditUrl
 									? 'expanding link...'
@@ -2035,28 +2137,38 @@
 					</div>
 					<div class="grid gap-2">
 						<label for="drawer-edit-subdomain" class="text-xs font-semibold text-rd-ink-soft"
-							>subdomain</label
+							>domain</label
 						>
-						<Select.Root bind:value={editForm.subdomain}>
+						<Select.Root
+							type="single"
+							name="drawerEditDomainSelect"
+							bind:value={editForm.subdomain}
+						>
 							<Select.Trigger class="rounded-2xl">
-								{editForm.subdomain?.label || 'Select domain'}
+								{editSubdomainLabel}
 							</Select.Trigger>
-							<Select.Content>
-								{#each domainList as domain (domain.value)}
-									<Select.Item value={domain} label={domain.label}>
-										{domain.label}
-									</Select.Item>
-								{/each}
-							</Select.Content>
+							<Select.Portal>
+								<Select.Content>
+									<Select.Group>
+										<Select.Label>available domains</Select.Label>
+										{#each domainList as domain (domain.value)}
+											<Select.Item value={domain.value} label={domain.label}>
+												{domain.label}
+											</Select.Item>
+										{/each}
+									</Select.Group>
+								</Select.Content>
+							</Select.Portal>
 						</Select.Root>
 					</div>
 				</div>
 				<Drawer.Footer class="flex flex-col gap-2 pt-2">
 					<Button
 						onclick={saveEdit}
+						disabled={editSaving}
 						class="rd-squircle rd-shadow-submit w-full rounded-xl bg-primary font-bold text-rd-on-accent"
 					>
-						save changes
+						{editSaving ? 'saving...' : 'save changes'}
 					</Button>
 					<div class="flex w-full gap-2">
 						<Drawer.Close class="flex-1">
