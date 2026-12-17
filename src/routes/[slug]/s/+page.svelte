@@ -1,577 +1,677 @@
 <script>
-	// legacy run not needed with runes; use $effect when needed
-
-	import { localizeDate2 } from '$lib/utils.js';
-	import { downloadQrImage, generateQrDataUrl } from '$lib/qr';
-	import { page } from '$app/stores';
-	import { slide, fade } from 'svelte/transition';
-	import { toast } from 'svelte-sonner';
-	import { expoOut } from 'svelte/easing';
-	import { scaleWithEase } from '$lib/animations/customSpring';
-	import * as Table from '$lib/components/ui/table/index.js';
-	import * as Card from '$lib/components/ui/card';
-	import { Button } from '$lib/components/ui/button';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { onMount } from 'svelte';
-	import * as Drawer from '$lib/components/ui/drawer/index.js';
-
-	import { Switch } from '$lib/components/ui/switch';
-	import { Label } from '$lib/components/ui/label';
-	import * as Dialog from '$lib/components/ui/dialog';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
+	import { toast } from 'svelte-sonner';
 	import 'iconify-icon';
-	import * as AlertDialog from '$lib/components/ui/alert-dialog';
-	import { toastGroups } from '$lib/debug';
-	import { UAParser } from 'ua-parser-js';
 
-	let { data } = $props();
-	// analytics and utm view come from load
-	let utmView = data.utmView;
-	let analytics = data.analytics || [];
+	import * as Dialog from '$lib/components/ui/dialog';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { downloadQrImage, generateQrDataUrl } from '$lib/qr';
+	import { formatShortUrlParts, getSpotifyTypeMeta } from '$lib/spotify';
+	import { localizeDate } from '$lib/utils';
 
-	let debugMode = import.meta.env.VITE_DEBUG_MODE;
-	let debugToastVisible = $state(false);
-	let isQrLoaded = $state(false);
-	let visible = $state();
-	let scrollHere = $state();
-	let isError = $state(false);
-	let alertDialogTitle = '';
-	let alertDialogDescription = '';
-	let errorIconDefault = 'fluent-emoji:crying-cat';
-	let errorIcon = errorIconDefault;
-	let fullShortURL = $state(true);
-	let qrDrawerOpen = $state(false);
-	let shortIdDisplay = $state('####');
-	let qrUrl = $derived(generateQrDataUrl(`https://sptfy.in/${shortIdDisplay}`));
-	// --- pagination state for analytics table (client-side over provided analytics array) ---
-	let currentPage = $state(1);
-	let itemsPerPage = 6; // limit to 3 per page to avoid overflow
-	let totalPages = $state(1);
+	const { data } = $props();
 
-	function computePagination() {
-		totalPages = Math.max(1, Math.ceil((analytics?.length || 0) / itemsPerPage));
-		if (currentPage > totalPages) currentPage = totalPages;
-	}
-	$effect(() => {
-		computePagination();
-	});
+	const VIEW_MODE_KEY = 'sptfyin_stats_view_mode';
 
-	function getCurrentItems(list, page, perPage) {
-		const startIndex = (page - 1) * perPage;
-		return list.slice(startIndex, startIndex + perPage);
-	}
-
-	async function nextPage() {
-		if (currentPage < totalPages) currentPage++;
-	}
-	async function previousPage() {
-		if (currentPage > 1) currentPage--;
-	}
-
-	function getCountryCode(country) {
-		const normalized = String(country || '')
-			.trim()
-			.toLowerCase();
-
-		if (!/^[a-z]{2}$/.test(normalized)) {
-			return 'un';
+	let slug = $derived(data.slug);
+	let short = $derived(formatShortUrlParts({ id_url: data.slug, subdomain: data.subdomain }));
+	let typeMeta = $derived(getSpotifyTypeMeta(data.from));
+	let utmView = $derived(Number(data.utmView || 0));
+	let analytics = $derived(data.analytics || []);
+	let pagination = $derived(
+		data.pagination || { page: 1, perPage: 10, totalItems: analytics.length, totalPages: 1 }
+	);
+	let breakdowns = $derived(
+		data.breakdowns || {
+			sampleSize: 0,
+			mobileSharePct: 0,
+			topCountry: null,
+			topBrowser: null,
+			countries: [],
+			browsers: [],
+			os: []
 		}
+	);
+	let destinationMeta = $derived(data.destinationMeta || null);
+	let qrUrl = $derived(generateQrDataUrl(short.href));
 
-		return normalized;
-	}
+	let viewMode = $state('detailed');
+	let copiedHero = $state(false);
+	let shareModalOpen = $state(false);
+	let infoTipOpen = $state(false);
+	let qrLoaded = $state(false);
+	let qrReady = $derived(qrLoaded || Boolean(qrUrl?.startsWith('data:')));
+	let copyResetTimer;
+
+	let rangeStart = $derived(
+		pagination.totalItems === 0 ? 0 : (pagination.page - 1) * pagination.perPage + 1
+	);
+	let rangeEnd = $derived(Math.min(pagination.totalItems, rangeStart + analytics.length - 1));
 
 	onMount(() => {
-		visible = true;
-		// derive slug from current path: /{slug}/s
-		const path = $page.url.pathname;
-		// remove leading '/', trailing '/s'
-		shortIdDisplay = path.replace(/^\//, '').replace(/\/s\/?$/, '');
-		// qrUrl is derived
+		const saved = localStorage.getItem(VIEW_MODE_KEY);
+		if (saved === 'detailed' || saved === 'compact') {
+			viewMode = saved;
+		} else if (window.innerWidth < 520) {
+			viewMode = 'compact';
+		}
+
+		const closeTip = () => {
+			infoTipOpen = false;
+		};
+		window.addEventListener('click', closeTip);
+		return () => {
+			window.removeEventListener('click', closeTip);
+			clearTimeout(copyResetTimer);
+		};
 	});
 
-	function openShort() {
-		window.open(`/${shortIdDisplay}`, '_blank');
-	}
-	async function handleCopy() {
+	function setViewMode(nextMode) {
+		viewMode = nextMode;
 		try {
-			const permission = await navigator.permissions.query({ name: 'clipboard-write' });
-			if (permission.state === 'granted' || permission.state === 'prompt') {
-				await navigator.clipboard.writeText(`https://sptfy.in/${shortIdDisplay}`);
-				toast.success('Success 🥳', { description: 'The link has been copied to your clipboard!' });
-			}
-		} catch (e) {
-			console.error('Failed to write to clipboard: ', e);
+			localStorage.setItem(VIEW_MODE_KEY, nextMode);
+		} catch {
+			// Ignore storage quota errors
 		}
 	}
 
-	function getBrowserLabel(ua) {
-		if (!ua) return 'Unknown';
-		const { browser } = new UAParser(ua).getResult();
-		const name = browser?.name || 'Unknown';
-		// remove the word mobile from the name
-		const mobileRegex = /\bMobile\b/i;
-		const cleanName = name.replace(mobileRegex, '').trim();
-		const major = browser?.version?.split('.')?.[0];
-		return major ? `${cleanName}` : cleanName;
+	function formatCreatedDate(iso) {
+		if (!iso) return '';
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return '';
+		return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 	}
 
-	function getOs(ua) {
-		if (!ua) return 'Unknown';
-		const { os } = new UAParser(ua).getResult();
-		const name = os?.name || 'Unknown';
-		const version = os?.version || '';
-		return version ? `${name}` : name;
+	function formatRelativeTime(iso) {
+		if (!iso) return '—';
+		const ts = new Date(iso).getTime();
+		if (Number.isNaN(ts)) return '—';
+		const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+		if (diffSec < 60) return 'just now';
+		const diffMin = Math.floor(diffSec / 60);
+		if (diffMin < 60) return `${diffMin}m ago`;
+		const diffHr = Math.floor(diffMin / 60);
+		if (diffHr < 24) return `${diffHr}h ago`;
+		const diffDay = Math.floor(diffHr / 24);
+		if (diffDay < 30) return `${diffDay}d ago`;
+		return localizeDate(iso, true);
 	}
 
-	// New function to get browser icon
-	function getBrowserIcon(ua) {
-		if (!ua) return 'mdi:question';
-		const { browser } = new UAParser(ua).getResult();
-		let name = browser?.name ? browser.name.toLowerCase() : '';
-		if (name.includes('chrome')) return 'logos:chrome';
-		if (name.includes('firefox')) return 'logos:firefox';
-		if (name.includes('safari')) return 'logos:safari';
-		if (name.includes('edge')) return 'logos:edge';
-		if (name.includes('opera')) return 'logos:opera';
-		if (name.includes('brave')) return 'logos:brave';
-		if (name.includes('internet explorer') || name.includes('ie')) return 'logos:internet-explorer';
-		if (name.includes('microsoft edge')) return 'logos:edge';
-		if (name.includes('vivaldi')) return 'logos:vivaldi';
-		if (name.includes('samsung')) return 'logos:samsung';
-		if (name.includes('instagram')) return 'simple-icons:instagram';
-		if (name.includes('facebook')) return 'simple-icons:facebook';
-		return 'mdi:help';
+	function cleanDestUrl(raw) {
+		if (!raw) return '';
+		return String(raw).replace(/^https?:\/\//i, '');
 	}
 
-	// New function to get OS icon
-	function getOsIcon(ua) {
-		if (!ua) return 'mdi:question';
-		const { os } = new UAParser(ua).getResult();
-		let name = os?.name ? os.name.toLowerCase() : '';
-		if (name.includes('windows')) return 'logos:microsoft-windows-icon';
-		if (name.includes('mac')) return 'simple-icons:apple';
-		if (name.includes('linux')) return 'logos:linux';
-		if (name.includes('android')) return 'simple-icons:android';
-		if (name.includes('ios')) return 'simple-icons:apple';
-		return 'mdi:help';
+	async function copyShortUrl() {
+		try {
+			await navigator.clipboard.writeText(short.href);
+			copiedHero = true;
+			clearTimeout(copyResetTimer);
+			copyResetTimer = setTimeout(() => {
+				copiedHero = false;
+			}, 1400);
+			toast.success('copied to clipboard', { description: short.display });
+		} catch (err) {
+			console.error('[Stats] Failed to copy short URL:', err);
+			toast.error('could not copy link');
+		}
+	}
+
+	async function shareStatsPage() {
+		const statsUrl =
+			typeof window !== 'undefined' ? window.location.href : `https://sptfy.in/${slug}/s`;
+		if (typeof navigator !== 'undefined' && navigator.share) {
+			try {
+				await navigator.share({
+					title: `stats for ${short.display} - sptfy.in`,
+					url: statsUrl
+				});
+				return;
+			} catch (err) {
+				if (err?.name === 'AbortError') return;
+			}
+		}
+		try {
+			await navigator.clipboard.writeText(statsUrl);
+			toast.success('stats link copied', { description: statsUrl.replace(/^https?:\/\//i, '') });
+		} catch (err) {
+			console.error('[Stats] Failed to share/copy stats URL:', err);
+			toast.error('could not copy stats link');
+		}
+	}
+
+	async function handleDownloadQr() {
+		try {
+			await downloadQrImage(qrUrl, `sptfyin_qr_${slug}`);
+			toast.success('qr code downloaded', { description: `sptfyin_qr_${slug}.png` });
+		} catch (err) {
+			console.error('[Stats] QR download failed:', err);
+			toast.error('download failed');
+		}
+	}
+
+	async function goToPage(nextPage) {
+		if (nextPage < 1 || nextPage > pagination.totalPages || nextPage === pagination.page) return;
+		const isMock = $page.url.searchParams.get('mock') === '1';
+		const mockPart = isMock ? '&mock=1' : '';
+		await goto(`/${encodeURIComponent(slug)}/s?page=${nextPage}${mockPart}`, {
+			noScroll: true,
+			keepFocus: true
+		});
 	}
 </script>
 
 <svelte:head>
-	<title>stats for /{shortIdDisplay} - sptfy.in</title>
+	<title>stats for {short.display} - sptfy.in</title>
+	<meta
+		name="description"
+		content="Live click analytics for {short.display} on sptfy.in — {utmView.toLocaleString()} all-time clicks."
+	/>
 </svelte:head>
 
-<div
-	class="flex min-h-full flex-1 flex-col items-center justify-center pb-8"
-	data-vaul-drawer-wrapper
->
-	<AlertDialog.Root bind:open={isError} class="transition-all">
-		<AlertDialog.Trigger></AlertDialog.Trigger>
-		<AlertDialog.Content>
-			<AlertDialog.Header>
-				<div
-					class="align-center m-auto flex min-h-[120px] w-[120px] flex-col justify-center text-center"
+<div class="mx-auto flex w-full max-w-4xl flex-col gap-4 px-3.5 py-5 sm:px-4 md:py-7">
+	<!-- Hero Card: Subtle Meta Top-Left + 3 Compact Icon-Only Actions Top-Right -->
+	<header
+		class="rd-squircle rd-shadow-panel flex flex-col gap-3 rounded-2xl border border-border bg-card p-5"
+	>
+		<div class="flex items-center justify-between gap-3">
+			<div class="flex min-w-0 items-center gap-2 text-xs font-semibold text-rd-muted">
+				<span class="inline-flex items-center gap-1.5 text-primary">
+					<iconify-icon icon={typeMeta.icon} width="14" class="block shrink-0"></iconify-icon>
+					<span>{typeMeta.label}</span>
+				</span>
+				{#if formatCreatedDate(data.created)}
+					<span>·</span>
+					<span class="truncate">{formatCreatedDate(data.created)}</span>
+				{/if}
+			</div>
+
+			<!-- 3 Compact Icon-Only Actions: Copy, Merged Share + QR Modal, Open -->
+			<div class="flex shrink-0 items-center gap-1.5">
+				<button
+					type="button"
+					onclick={copyShortUrl}
+					class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rd-chip text-foreground transition hover:text-primary"
+					title="Copy short link"
+					aria-label="Copy short link"
 				>
-					<iconify-icon icon={errorIcon} class="m-auto block text-center" width="120" alt="emoji"
+					<iconify-icon
+						icon={copiedHero ? 'lucide:check' : 'lucide:copy'}
+						width="16"
+						class={copiedHero ? 'text-primary' : ''}
 					></iconify-icon>
-				</div>
-				<AlertDialog.Title class="text-center">{alertDialogTitle}</AlertDialog.Title>
+				</button>
 
-				<AlertDialog.Description class="whitespace-pre-line">
-					{alertDialogDescription}
-				</AlertDialog.Description>
-			</AlertDialog.Header>
-			<AlertDialog.Footer>
-				<AlertDialog.Action class="min-w-full font-semibold" onclick={() => (isError = false)}
-					>okay, got it</AlertDialog.Action
+				<button
+					type="button"
+					onclick={() => (shareModalOpen = true)}
+					class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rd-chip text-foreground transition hover:text-primary"
+					title="Share & QR code"
+					aria-label="Share and QR code"
 				>
-			</AlertDialog.Footer>
-		</AlertDialog.Content>
-	</AlertDialog.Root>
+					<iconify-icon icon="lucide:qr-code" width="16"></iconify-icon>
+				</button>
 
-	<Dialog.Root class="md:hidden md:flex-none">
-		<Dialog.Trigger></Dialog.Trigger>
-		<Dialog.Content>
-			<Dialog.Header>
-				<Dialog.Title></Dialog.Title>
-				<Dialog.Description>
-					<iframe
-						id="kofiframe"
-						src="https://ko-fi.com/freqtion/?hidefeed=true&widget=true&embed=true&preview=true"
-						style="border:none;width:100%;background:#0A0911;border-radius:0.7em"
-						height="400"
-						title="freqtion"
-					></iframe>
-				</Dialog.Description>
-			</Dialog.Header>
-		</Dialog.Content>
-	</Dialog.Root>
-
-	<div class="logo mt-[2em] flex flex-col items-center justify-center">
-		<h3
-			class="md:text-md mt-4 flex justify-center rounded-md bg-orange-300 px-4 py-2 align-middle text-xs text-black"
-		>
-			this is an Upcoming Feature! you shouldn't be here (。_。)
-		</h3>
-
-		{#if debugMode === 'true'}
-			<h3
-				class="text-md mt-4 flex justify-center rounded-md bg-orange-300 px-4 py-2 align-middle text-black"
-			>
-				Debug Mode is Active!
-			</h3>
-			<div class="button-debug-list">
-				<!-- Button toggle to change fullShortURL to true or false -->
-				<div>
-					<Label for="fullShortURL" class="my-2"
-						>{fullShortURL ? 'fullShortURL ON' : `fullShortURL OFF`}</Label
-					>
-					<Switch id="fullShortURL" bind:checked={fullShortURL} class="mt-4"></Switch>
-				</div>
-				<!-- Button toggle to change visible to true or false -->
-				<div>
-					<Label for="visible" class="my-2">{visible ? 'visible ON' : `visible OFF`}</Label>
-					<Switch id="visible" bind:checked={visible} class="mt-4"></Switch>
-				</div>
-			</div>
-
-			<div class="toast-debug mt-2">
-				<h3 class="text-lg">
-					TOAST <Button
-						class="mt-2 pt-1"
-						variant="secondary"
-						onclick={() => (debugToastVisible = !debugToastVisible)}
-					>
-						{debugToastVisible ? 'Hide' : 'Show'} Toast
-					</Button>
-				</h3>
-
-				<div class="flex flex-col items-center justify-center">
-					{#if debugToastVisible}
-						{#each toastGroups as group (group.title)}
-							<div class="mt-1">
-								<h4 class="text-md">{group.title}</h4>
-								{#each group.buttons as btn (btn.label)}
-									<div class="mx-1 inline-block">
-										<Button class={btn.class} onclick={btn.onClick}>
-											{btn.label}
-										</Button>
-									</div>
-								{/each}
-							</div>
-						{/each}
-					{/if}
-				</div>
-			</div>
-		{/if}
-	</div>
-
-	{#if visible}
-		<div
-			in:fade={{ duration: 200 }}
-			class="atas flex
-		flex-col
-		items-center justify-center
-		py-10
-		md:ml-0
-		md:h-[70vh]
-		md:w-[99vw]
-		md:flex-row
-		md:items-start
-		md:px-10
-		md:py-10
-		[&:not(:first-child)]:gap-6
-		"
-		>
-			<div class="left-card">
-				<Card.Root class="relative w-[20rem] sm:w-[20rem] md:w-[25rem] lg:min-h-[16rem]">
-					{#if !visible}
-						<div in:fade out:fade={{ duration: 200 }}>
-							<Skeleton class="absolute left-0 top-0 z-10 h-full w-full rounded-lg" />
-						</div>
-					{/if}
-					<Card.Header>
-						<Card.Title>url stats</Card.Title>
-						<Card.Description></Card.Description>
-						<Card.Content class="grid px-0 pb-0 text-left text-[#82d1af]/60">
-							<div
-								class="align-center flex w-full min-w-full items-center justify-between py-2 transition-all md:h-28 md:py-2"
-							>
-								<p class="break-all text-[1.44rem] font-semibold md:text-4xl lg:text-4xl">
-									sptfy.in/<span class="text-[#82d1af]">{shortIdDisplay}</span>
-								</p>
-
-								<div class="buttons button-copy flex max-h-20 gap-1 md:flex-col-reverse">
-									<Button
-										variant="secondary"
-										class="p-3 hover:bg-primary hover:text-black md:mx-0"
-										onclick={handleCopy}
-									>
-										<iconify-icon icon="lucide:copy" class="w-[24px]" width="24" alt="copy"
-										></iconify-icon>
-									</Button>
-									<Button
-										variant="secondary"
-										class="p-3 hover:bg-primary hover:text-black md:mx-0"
-										onclick={openShort}
-									>
-										<iconify-icon
-											icon="lucide:square-arrow-out-up-right"
-											class="w-[24px]"
-											width="24"
-											alt="open"
-										></iconify-icon>
-									</Button>
-								</div>
-							</div>
-							{#if fullShortURL}
-								<Drawer.Root shouldScaleBackground bind:open={qrDrawerOpen}>
-									<Drawer.Trigger>
-										<div
-											in:slide|global={{ duration: 800, easing: expoOut }}
-											out:slide|global={{ duration: 800, easing: expoOut }}
-										>
-											<Button variant="secondary" class="button-show-qr w-full">
-												<div class="flex-none">
-													<iconify-icon
-														icon="lucide:qr-code"
-														class="m-auto block h-[18px] w-[18px] pr-6 text-center"
-														width="18"
-														alt="emoji"
-													></iconify-icon>
-												</div>
-												<span>Show QR</span>
-											</Button>
-										</div>
-									</Drawer.Trigger>
-									<Drawer.Content>
-										<Drawer.Header>
-											<Drawer.Title class="my-2 text-center">QR Code</Drawer.Title>
-											<Drawer.Description>
-												<div class="align-center flex flex-col items-center text-center">
-													<div class="relative-wrapper relative inline-block">
-														<img
-															class="w-[200px] min-w-[50%] rounded-md shadow-md md:w-[350px] md:min-w-[20%]"
-															onload={() => (isQrLoaded = true)}
-															transition:fade={{ duration: 1200 }}
-															src={qrUrl}
-															alt="QR Code"
-															height="350"
-															width="350"
-														/>
-														{#if !isQrLoaded}
-															<Skeleton
-																class="absolute left-0 top-0 h-[200px] w-[200px] md:h-[350px] md:w-[350px]"
-															/>
-														{/if}
-													</div>
-												</div>
-											</Drawer.Description>
-										</Drawer.Header>
-										<Drawer.Footer>
-											<Drawer.Close
-												class="flex w-full flex-col items-center justify-center gap-2 align-middle md:flex-row"
-											>
-												{#if isQrLoaded}
-													<div in:scaleWithEase>
-														<Button
-															variant="default"
-															onclick={(event) => {
-																qrDrawerOpen = false;
-																event.preventDefault();
-																async function downloadQRCode() {
-																	try {
-																		await downloadQrImage(qrUrl, `sptfyin_qr_${shortIdDisplay}`);
-																		toast.success('Download successful! 🥳', {
-																			description: 'The QR code has been saved to your device.'
-																		});
-																	} catch (e) {
-																		console.error('Download failed', e);
-																		toast.error('Download failed.');
-																	}
-																}
-																downloadQRCode();
-																// your code here
-															}}
-															class="button-download-qr align-center m-auto mb-1 mt-1 flex
-												w-[200px] flex-row items-center justify-center text-center transition-all md:w-[360px] "
-														>
-															<div class="flex-none">
-																<iconify-icon
-																	icon="lucide:download"
-																	class="m-auto block h-[15px] w-[15px] pr-5 text-center"
-																	width="15"
-																	alt="emoji"
-																></iconify-icon>
-															</div>
-
-															<span>Download</span>
-														</Button>
-													</div>
-												{/if}
-												<div in:slide={{ duration: 800 }} class="transition-all">
-													<Button
-														variant="secondary"
-														class="my-1 w-[200px] transition-all md:w-[360px]"
-													>
-														Close
-													</Button>
-												</div>
-											</Drawer.Close>
-										</Drawer.Footer>
-									</Drawer.Content>
-								</Drawer.Root>
-							{/if}
-							<div class="scrollhere" bind:this={scrollHere}></div>
-							<div class="pt-4 md:pt-2"></div>
-						</Card.Content>
-					</Card.Header>
-				</Card.Root>
-				<div class="mt-6 flex h-[10.7rem] w-[20rem] flex-row gap-5 md:w-full">
-					<Card.Root class="relative w-1/2">
-						{#if !visible}
-							<div in:fade out:fade={{ duration: 200 }}>
-								<Skeleton class="absolute left-0 top-0 z-10 h-full w-full rounded-lg" />
-							</div>
-						{/if}
-						<Card.Header class="pb-2">
-							<Card.Description>interactions</Card.Description>
-							<Card.Title class="text-4xl md:text-5xl">{utmView}</Card.Title>
-						</Card.Header>
-						<Card.Content>
-							<div class="text-xs text-muted-foreground"></div>
-						</Card.Content>
-						<Card.Footer>
-							<!-- <Progress value={25} aria-label="25% increase" /> -->
-						</Card.Footer>
-					</Card.Root>
-					<Card.Root class="relative w-1/2">
-						{#if !visible}
-							<div in:fade out:fade={{ duration: 200 }}>
-								<Skeleton class="absolute left-0 top-0 z-10 h-full w-full rounded-lg" />
-							</div>
-						{/if}
-						<Card.Header class="pb-2">
-							<Card.Description>total Clicks</Card.Description>
-							<Card.Title class="text-4xl md:text-5xl">{analytics.length}</Card.Title>
-						</Card.Header>
-						<Card.Content>
-							<div class="text-xs text-muted-foreground"></div>
-						</Card.Content>
-						<Card.Footer>
-							<!-- <Progress value={25} aria-label="25% increase" /> -->
-						</Card.Footer>
-					</Card.Root>
-				</div>
-			</div>
-
-			<!-- Right column: analytics table with working pagination -->
-			<div class="right-card">
-				<Card.Root
-					class="relative mb-14 flex min-h-full w-[20rem] flex-col place-content-between transition-all sm:w-[20rem] md:mb-0 md:h-full lg:w-[35rem]"
+				<a
+					href={short.href}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="rd-squircle rd-shadow-submit inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-rd-on-accent no-underline transition hover:outline-none hover:brightness-105"
+					title="Open short link"
+					aria-label="Open short link"
 				>
-					{#if !visible}
-						<div in:fade out:fade={{ duration: 200 }}>
-							<Skeleton class="absolute left-0 top-0 z-10 h-full w-full rounded-lg" />
-						</div>
-					{/if}
-					<Card.Header class="pb-2">
-						<Card.Title>analytics</Card.Title>
-						<!-- <Card.Description>{analytics.length}</Card.Description> -->
-						<Card.Content
-							class="grid min-h-full overflow-y-auto px-0 pb-0 text-left text-muted-foreground/80 md:max-h-[26rem]"
-						>
-							<div
-								class="align-center flex w-full min-w-full items-start justify-between py-2 transition-all md:py-2"
-							>
-								<Table.Root>
-									<Table.Header>
-										<Table.Row>
-											<Table.Head class="border-r   border-white/10 pl-0 text-left md:w-[90px]"
-												>country</Table.Head
-											>
-											<Table.Head class=" w-[140px] border-r border-white/10">browser</Table.Head>
-											<Table.Head class=" border-r border-white/10">os</Table.Head>
-											<Table.Head class="text-right">date</Table.Head>
-										</Table.Row>
-									</Table.Header>
-									<Table.Body>
-										{#if analytics && analytics.length}
-											{#each getCurrentItems(analytics, currentPage, itemsPerPage) as v, i (i)}
-												<Table.Row>
-													<Table.Cell class="border-r border-white/10 pl-0 font-medium">
-														{@const countryCode = getCountryCode(v.utm_country)}
-														<img
-															src={`https://flagcdn.com/24x18/${countryCode}.webp`}
-															srcset={`https://flagcdn.com/48x36/${countryCode}.webp 2x`}
-															alt={`${v.utm_country || 'Unknown'} flag`}
-															class="mr-2 inline-block h-[18px] w-[24px] rounded-[2px]"
-															width="24"
-															height="18"
-															loading="lazy"
-															decoding="async"
-														/>
-														<span>{v.utm_country || 'Unknown'}</span>
-													</Table.Cell>
-													<!-- Update browser cell to parsed label -->
-													<Table.Cell class="border-r border-white/10">
-														<div class="flex items-center">
-															<iconify-icon
-																icon={getBrowserIcon(v.utm_userAgent)}
-																class="mr-2 inline-block"
-																width="18"
-																alt="browser icon"
-															></iconify-icon>
-															<span>{getBrowserLabel(v.utm_userAgent)}</span>
-														</div>
-													</Table.Cell>
-													<Table.Cell class="border-r border-white/10">
-														<div class="flex items-center">
-															<iconify-icon
-																icon={getOsIcon(v.utm_userAgent)}
-																class="mr-2 inline-block {getOs(v.utm_userAgent) === 'Android'
-																	? 'text-[#3ddc84]'
-																	: ''}"
-																width="18"
-																alt="OS icon"
-															></iconify-icon>
-															<span>{getOs(v.utm_userAgent)}</span>
-														</div>
-													</Table.Cell>
-													<Table.Cell class="text-right">
-														{localizeDate2(v.created)}
-													</Table.Cell>
-												</Table.Row>
-											{/each}
-										{:else}
-											<Table.Row>
-												<Table.Cell colspan="2">No analytics yet.</Table.Cell>
-											</Table.Row>
-										{/if}
-									</Table.Body>
-								</Table.Root>
-							</div>
-						</Card.Content>
-					</Card.Header>
-					<Card.Footer class="flex items-center justify-between pt-5">
-						<Button variant="ghost2" onclick={previousPage} disabled={currentPage === 1}
-							>prev</Button
-						>
-						<span class="text-sm text-muted-foreground">{currentPage} / {totalPages}</span>
-						<Button variant="ghost2" onclick={nextPage} disabled={currentPage === totalPages}
-							>next</Button
-						>
-					</Card.Footer>
-				</Card.Root>
+					<iconify-icon icon="lucide:arrow-up-right" width="17"></iconify-icon>
+				</a>
 			</div>
 		</div>
+
+		<h1
+			class="ss03 break-all font-jak-display text-2xl font-black tracking-tight text-foreground sm:text-3xl"
+		>
+			<span class="text-rd-muted">{short.host}/</span><span class="text-primary">{short.slug}</span>
+		</h1>
+
+		{#if data.from}
+			<a
+				href={data.from}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="rd-squircle rd-shadow-inset flex max-w-full items-center gap-3 self-start rounded-xl bg-background/45 px-3 py-2 no-underline transition hover:bg-background/60 hover:outline-none"
+			>
+				<div class="h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-rd-chip">
+					{#if destinationMeta?.thumbnailUrl}
+						<img
+							src={destinationMeta.thumbnailUrl}
+							alt={destinationMeta.title || 'Spotify artwork'}
+							class="h-full w-full object-cover"
+						/>
+					{:else}
+						<div class="flex h-full w-full items-center justify-center text-primary">
+							<iconify-icon icon={typeMeta.icon} width="16"></iconify-icon>
+						</div>
+					{/if}
+				</div>
+				<div class="min-w-0">
+					{#if destinationMeta?.title}
+						<p class="truncate text-xs font-bold text-foreground">{destinationMeta.title}</p>
+					{/if}
+					<p class="truncate text-[11px] text-rd-muted">{cleanDestUrl(data.from)}</p>
+				</div>
+			</a>
+		{/if}
+	</header>
+
+	<!-- 4 KPI Cards -->
+	<section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Link summary metrics">
+		<div
+			class="rd-squircle rd-shadow-panel flex flex-col gap-1 rounded-2xl border border-border bg-card p-4"
+		>
+			<span class="text-xs font-medium text-rd-muted">all-time clicks</span>
+			<span class="font-jak-display text-2xl font-black tabular-nums text-rd-yellow">
+				{utmView.toLocaleString()}
+			</span>
+			<span class="text-[11px] text-rd-muted">total redirects</span>
+		</div>
+
+		<div
+			class="rd-squircle rd-shadow-panel flex flex-col gap-1 rounded-2xl border border-border bg-card p-4"
+		>
+			<span class="text-xs font-medium text-rd-muted">logged events</span>
+			<span class="font-jak-display text-2xl font-black tabular-nums text-primary">
+				{pagination.totalItems.toLocaleString()}
+			</span>
+			<span class="text-[11px] text-rd-muted">detailed click logs</span>
+		</div>
+
+		<div
+			class="rd-squircle rd-shadow-panel flex flex-col gap-1 rounded-2xl border border-border bg-card p-4"
+		>
+			<span class="text-xs font-medium text-rd-muted">top country</span>
+			{#if breakdowns.topCountry}
+				<div class="flex items-center gap-2 text-base font-extrabold text-foreground">
+					<iconify-icon
+						icon={`flag:${breakdowns.topCountry.flagCode}-4x3`}
+						width="18"
+						class="block shrink-0 rounded-[2px]"
+					></iconify-icon>
+					<span class="truncate">{breakdowns.topCountry.label}</span>
+				</div>
+				<span class="text-[11px] tabular-nums text-rd-muted">
+					{breakdowns.topCountry.pct}% of recent clicks
+				</span>
+			{:else}
+				<span class="text-lg font-bold text-rd-muted">—</span>
+				<span class="text-[11px] text-rd-muted">no data yet</span>
+			{/if}
+		</div>
+
+		<div
+			class="rd-squircle rd-shadow-panel flex flex-col gap-1 rounded-2xl border border-border bg-card p-4"
+		>
+			<span class="text-xs font-medium text-rd-muted">top platform</span>
+			{#if breakdowns.topBrowser}
+				<div class="flex items-center gap-2 text-base font-extrabold text-foreground">
+					<iconify-icon icon={breakdowns.topBrowser.icon} width="16" class="block shrink-0"
+					></iconify-icon>
+					<span class="truncate">{breakdowns.topBrowser.label}</span>
+				</div>
+				<span class="text-[11px] tabular-nums text-rd-muted">
+					{breakdowns.mobileSharePct}% mobile traffic
+				</span>
+			{:else}
+				<span class="text-lg font-bold text-rd-muted">—</span>
+				<span class="text-[11px] text-rd-muted">no data yet</span>
+			{/if}
+		</div>
+	</section>
+
+	<!-- 3 Breakdown Panels -->
+	{#if breakdowns.sampleSize > 0}
+		<section class="grid grid-cols-1 gap-3 md:grid-cols-3" aria-label="Traffic breakdowns">
+			<div
+				class="rd-squircle rd-shadow-panel flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-4"
+			>
+				<h2 class="text-xs font-bold text-foreground">top countries</h2>
+				<div class="flex flex-col gap-2.5">
+					{#each breakdowns.countries as item (item.key)}
+						<div class="flex flex-col gap-1">
+							<div class="flex items-center justify-between gap-2 text-xs">
+								<span class="inline-flex min-w-0 items-center gap-2 font-medium text-rd-ink-soft">
+									<iconify-icon
+										icon={`flag:${item.flagCode}-4x3`}
+										width="16"
+										class="block shrink-0 rounded-[2px]"
+									></iconify-icon>
+									<span class="truncate">{item.label}</span>
+								</span>
+								<span class="shrink-0 tabular-nums text-rd-muted">{item.count}</span>
+							</div>
+							<div class="rd-shadow-inset h-1.5 overflow-hidden rounded-full bg-background/50">
+								<div class="h-full rounded-full bg-primary" style={`width: ${item.barPct}%;`}></div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+
+			<div
+				class="rd-squircle rd-shadow-panel flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-4"
+			>
+				<h2 class="text-xs font-bold text-foreground">browsers</h2>
+				<div class="flex flex-col gap-2.5">
+					{#each breakdowns.browsers as item (item.key)}
+						<div class="flex flex-col gap-1">
+							<div class="flex items-center justify-between gap-2 text-xs">
+								<span class="inline-flex min-w-0 items-center gap-2 font-medium text-rd-ink-soft">
+									<iconify-icon icon={item.icon} width="15" class="block shrink-0"></iconify-icon>
+									<span class="truncate">{item.label}</span>
+								</span>
+								<span class="shrink-0 tabular-nums text-rd-muted">{item.pct}%</span>
+							</div>
+							<div class="rd-shadow-inset h-1.5 overflow-hidden rounded-full bg-background/50">
+								<div
+									class="h-full rounded-full bg-rd-yellow"
+									style={`width: ${item.barPct}%;`}
+								></div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+
+			<div
+				class="rd-squircle rd-shadow-panel flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-4"
+			>
+				<h2 class="text-xs font-bold text-foreground">operating systems</h2>
+				<div class="flex flex-col gap-2.5">
+					{#each breakdowns.os as item (item.key)}
+						<div class="flex flex-col gap-1">
+							<div class="flex items-center justify-between gap-2 text-xs">
+								<span class="inline-flex min-w-0 items-center gap-2 font-medium text-rd-ink-soft">
+									<iconify-icon icon={item.icon} width="15" class="block shrink-0"></iconify-icon>
+									<span class="truncate">{item.label}</span>
+								</span>
+								<span class="shrink-0 tabular-nums text-rd-muted">{item.pct}%</span>
+							</div>
+							<div class="rd-shadow-inset h-1.5 overflow-hidden rounded-full bg-background/50">
+								<div
+									class="h-full rounded-full bg-indigo-400"
+									style={`width: ${item.barPct}%;`}
+								></div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+		</section>
 	{/if}
 
-	<!-- <div class="disclaim text-center mt-4">
-		<h4 class="bold text-lg">🫡 disclaimer</h4>
-		<p class="text-xs text-foreground/60">
-			Spotify® is a registered trademark of Spotify AB.<br />
-			this project <b>is NOT AFFILIATED</b> with, endorsed by, or sponsored by Spotify AB.<br />
-			<i>(TL;DR: not officialy from spotify)</i>
-		</p>
-	</div> -->
+	<!-- Recent Click Events Table (tooltip icon hides description; borderless icons) -->
+	<section
+		class="rd-squircle rd-shadow-panel flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5"
+	>
+		<div class="flex flex-wrap items-center justify-between gap-2.5">
+			<div class="flex items-center gap-1.5">
+				<h2 class="text-sm font-bold text-foreground">recent click events</h2>
+
+				<div class="group relative inline-flex items-center">
+					<button
+						type="button"
+						onclick={(e) => {
+							e.stopPropagation();
+							infoTipOpen = !infoTipOpen;
+						}}
+						aria-label="About recent click events"
+						aria-expanded={infoTipOpen}
+						class="inline-flex h-6 w-6 items-center justify-center rounded-full text-rd-muted transition hover:bg-secondary/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+					>
+						<iconify-icon icon="lucide:info" width="14" class="block"></iconify-icon>
+					</button>
+					<div
+						role="tooltip"
+						class="rd-squircle rd-shadow-panel pointer-events-none absolute left-0 top-full z-20 mt-2 w-60 max-w-[calc(100vw-4rem)] rounded-xl border border-border bg-popover px-3 py-2 text-xs font-medium leading-relaxed text-rd-ink-soft shadow-xl transition-opacity duration-150 {infoTipOpen
+							? 'opacity-100'
+							: 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}"
+					>
+						recent redirects with server-parsed country, browser, and OS. hover any flag or icon for
+						full details.
+					</div>
+				</div>
+			</div>
+
+			<div
+				class="rd-shadow-inset inline-flex items-center gap-1 rounded-xl bg-background/45 p-1"
+				role="group"
+				aria-label="Event table view mode"
+			>
+				<button
+					type="button"
+					onclick={() => setViewMode('detailed')}
+					class="rd-squircle rounded-lg px-2.5 py-1 text-xs font-semibold transition {viewMode ===
+					'detailed'
+						? 'rd-shadow-raised bg-rd-chip text-primary'
+						: 'text-rd-muted hover:text-foreground'}"
+				>
+					detailed
+				</button>
+				<button
+					type="button"
+					onclick={() => setViewMode('compact')}
+					class="rd-squircle rounded-lg px-2.5 py-1 text-xs font-semibold transition {viewMode ===
+					'compact'
+						? 'rd-shadow-raised bg-rd-chip text-primary'
+						: 'text-rd-muted hover:text-foreground'}"
+				>
+					icon-only
+				</button>
+			</div>
+		</div>
+
+		<div class="rd-shadow-inset overflow-x-auto rounded-xl bg-background/45 px-2 py-1">
+			<table class="w-full border-collapse text-xs sm:text-sm">
+				<thead>
+					{#if viewMode === 'detailed'}
+						<tr class="border-b border-border/70 text-left text-[11px] font-semibold text-rd-muted">
+							<th class="px-2.5 py-2.5">country</th>
+							<th class="px-2.5 py-2.5">browser</th>
+							<th class="px-2.5 py-2.5">os</th>
+							<th class="px-2.5 py-2.5 text-right">time</th>
+						</tr>
+					{:else}
+						<tr class="border-b border-border/70 text-left text-[11px] font-semibold text-rd-muted">
+							<th class="px-2.5 py-2.5">client</th>
+							<th class="px-2.5 py-2.5 text-right">time</th>
+						</tr>
+					{/if}
+				</thead>
+				<tbody>
+					{#if analytics.length === 0}
+						<tr>
+							<td
+								colspan={viewMode === 'detailed' ? 4 : 2}
+								class="px-4 py-10 text-center text-xs text-rd-muted"
+							>
+								no click events recorded yet — share this link to start seeing activity.
+							</td>
+						</tr>
+					{:else if viewMode === 'detailed'}
+						{#each analytics as ev (ev.id)}
+							<tr class="border-b border-border/40 last:border-b-0 hover:bg-white/[0.02]">
+								<td class="px-2.5 py-2.5">
+									<span
+										class="inline-flex items-center gap-2 font-medium text-foreground"
+										title={ev.countryCode
+											? `${ev.countryLabel} (${ev.countryCode})`
+											: ev.countryLabel}
+									>
+										<iconify-icon
+											icon={`flag:${ev.flagCode}-4x3`}
+											width="18"
+											class="block shrink-0 rounded-[2px]"
+										></iconify-icon>
+										<span>{ev.countryLabel}</span>
+										{#if ev.countryCode}
+											<span class="text-[11px] text-rd-muted">{ev.countryCode}</span>
+										{/if}
+									</span>
+								</td>
+								<td class="px-2.5 py-2.5">
+									<span class="inline-flex items-center gap-2 font-medium text-foreground">
+										<iconify-icon icon={ev.browserIcon} width="16" class="block shrink-0"
+										></iconify-icon>
+										<span>{ev.browserName}</span>
+									</span>
+								</td>
+								<td class="px-2.5 py-2.5">
+									<span class="inline-flex items-center gap-2 font-medium text-foreground">
+										<iconify-icon icon={ev.osIcon} width="16" class="block shrink-0"></iconify-icon>
+										<span>{ev.osName}</span>
+									</span>
+								</td>
+								<td
+									class="px-2.5 py-2.5 text-right tabular-nums text-rd-muted"
+									title={ev.created ? new Date(ev.created).toLocaleString() : ''}
+								>
+									{formatRelativeTime(ev.created)}
+								</td>
+							</tr>
+						{/each}
+					{:else}
+						{#each analytics as ev (ev.id)}
+							<tr class="border-b border-border/40 last:border-b-0 hover:bg-white/[0.02]">
+								<td class="px-2.5 py-2.5">
+									<div class="inline-flex items-center gap-3.5">
+										<span
+											class="inline-flex items-center"
+											title={ev.countryCode
+												? `${ev.countryLabel} (${ev.countryCode})`
+												: ev.countryLabel}
+											aria-label={ev.countryLabel}
+										>
+											<iconify-icon
+												icon={`flag:${ev.flagCode}-4x3`}
+												width="18"
+												class="block shrink-0 rounded-[2px]"
+											></iconify-icon>
+										</span>
+										<span
+											class="inline-flex items-center"
+											title={`Browser: ${ev.browserName}`}
+											aria-label={ev.browserName}
+										>
+											<iconify-icon icon={ev.browserIcon} width="17" class="block shrink-0"
+											></iconify-icon>
+										</span>
+										<span
+											class="inline-flex items-center"
+											title={`OS: ${ev.osName}`}
+											aria-label={ev.osName}
+										>
+											<iconify-icon icon={ev.osIcon} width="17" class="block shrink-0"
+											></iconify-icon>
+										</span>
+									</div>
+								</td>
+								<td
+									class="px-2.5 py-2.5 text-right tabular-nums text-rd-muted"
+									title={ev.created ? new Date(ev.created).toLocaleString() : ''}
+								>
+									{formatRelativeTime(ev.created)}
+								</td>
+							</tr>
+						{/each}
+					{/if}
+				</tbody>
+			</table>
+		</div>
+
+		{#if pagination.totalItems > 0}
+			<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-rd-muted">
+				<button
+					type="button"
+					disabled={pagination.page <= 1}
+					onclick={() => goToPage(pagination.page - 1)}
+					class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 items-center gap-1 rounded-xl bg-rd-chip px-3 font-semibold text-foreground transition disabled:cursor-not-allowed disabled:opacity-40"
+				>
+					<span>← prev</span>
+				</button>
+
+				<span class="tabular-nums">
+					page {pagination.page} of {pagination.totalPages} · showing {rangeStart}–{rangeEnd} of {pagination.totalItems.toLocaleString()}
+					events
+				</span>
+
+				<button
+					type="button"
+					disabled={pagination.page >= pagination.totalPages}
+					onclick={() => goToPage(pagination.page + 1)}
+					class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-8 items-center gap-1 rounded-xl bg-rd-chip px-3 font-semibold text-foreground transition disabled:cursor-not-allowed disabled:opacity-40"
+				>
+					<span>next →</span>
+				</button>
+			</div>
+		{/if}
+	</section>
 </div>
+
+<!-- Merged Share & QR Code Modal -->
+<Dialog.Root bind:open={shareModalOpen}>
+	<Dialog.Content
+		class="rd-squircle rd-shadow-panel max-w-[340px] rounded-2xl border border-border bg-card p-5"
+	>
+		<Dialog.Header>
+			<Dialog.Title class="ss03 font-jak-display text-base font-black text-foreground">
+				share &amp; qr code
+			</Dialog.Title>
+			<Dialog.Description class="text-xs text-rd-muted">
+				scan the code or share the public analytics link
+			</Dialog.Description>
+		</Dialog.Header>
+
+		<div class="flex flex-col items-center gap-3.5 pt-2">
+			<div
+				class="relative flex h-[200px] w-[200px] items-center justify-center rounded-2xl bg-white p-3 shadow-lg"
+			>
+				<img
+					src={qrUrl}
+					alt={`QR code for ${short.display}`}
+					class="h-full w-full rounded-lg object-contain"
+					onload={() => (qrLoaded = true)}
+				/>
+				{#if !qrReady}
+					<Skeleton class="absolute inset-0 h-[200px] w-[200px] rounded-2xl" />
+				{/if}
+			</div>
+
+			<div
+				class="rd-shadow-inset w-full truncate rounded-xl bg-background/50 px-3 py-2 text-center font-mono text-xs font-semibold"
+			>
+				<span class="text-rd-muted">{short.host}/</span><span class="text-primary"
+					>{short.slug}</span
+				>
+			</div>
+
+			<div class="grid w-full grid-cols-2 gap-2">
+				<button
+					type="button"
+					onclick={handleDownloadQr}
+					class="rd-squircle rd-shadow-submit inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-rd-on-accent transition hover:brightness-105"
+				>
+					<iconify-icon icon="lucide:download" width="14"></iconify-icon>
+					<span>download qr</span>
+				</button>
+
+				<button
+					type="button"
+					onclick={shareStatsPage}
+					class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-rd-chip px-3 text-xs font-semibold text-foreground transition"
+				>
+					<iconify-icon icon="lucide:share-2" width="14"></iconify-icon>
+					<span>share stats</span>
+				</button>
+			</div>
+		</div>
+	</Dialog.Content>
+</Dialog.Root>
