@@ -13,6 +13,7 @@ Use this page as the single entry point for project docs.
 | ---------------- | ------------------------------- | ----------------------------------------------------- |
 | Product          | `docs/product/roadmap.md`       | Free product priorities and open decisions            |
 | Development      | `docs/dev/local-development.md` | Local setup, PocketBase dev workflow, troubleshooting |
+| Testing          | `docs/dev/testing.md`           | Automated checks and browser smoke checklist          |
 | Releases         | `docs/dev/releases.md`          | Versioning, changelog, and public update workflow     |
 | Operations       | `docs/ops/migration-runbook.md` | PocketBase VPS migration and maintenance runbook      |
 | Agent rules      | `AGENTS.md`                     | Coding agent behavior and workflow requirements       |
