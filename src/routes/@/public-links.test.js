@@ -21,6 +21,14 @@ describe.each([
 		if (name === 'recent') expect(data.totalPages).toBe(3);
 		else expect(query.get('filter')).toBe('(utm_view>0)');
 	});
+	it('keeps server renders independent across requests', async () => {
+		const fetch = vi
+			.fn()
+			.mockResolvedValueOnce(Response.json({ items: [{ id_url: 'first' }] }))
+			.mockResolvedValueOnce(Response.json({ items: [{ id_url: 'second' }] }));
+		expect((await load({ fetch })).records[0].id_url).toBe('first');
+		expect((await load({ fetch })).records[0].id_url).toBe('second');
+	});
 	it('keeps retry available on an upstream failure', async () => {
 		const fetch = vi.fn().mockResolvedValue(Response.json({}, { status: 503 }));
 		expect(await load({ fetch })).toMatchObject({ records: [], hasError: true });

@@ -7,12 +7,12 @@
 	import { Avatar, AvatarImage, AvatarFallback } from '$lib/components/ui/avatar';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import { navigating } from '$app/state';
-	import { onMount } from 'svelte';
-	import { enableTabNavigation } from '$lib/public-tabs';
 	import { resolve } from '$app/paths';
 	import logo from '$lib/images/logo.svg';
 	import MaintenanceToast from '$lib/components/maintenance-toast.svelte';
+	import { navigating } from '$app/state';
+	import { onMount } from 'svelte';
+	import { enableTabNavigation } from '$lib/public-tabs';
 
 	/**
 	 * @typedef {Object} Props
@@ -177,12 +177,14 @@
 
 <Tooltip.Provider>
 	<div class="fixed inset-0 flex flex-col bg-card md:flex-row">
-		{#if navigating.to}<div
+		{#if navigating.to}
+			<div
 				role="status"
 				class="nav-progress pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-primary"
 			>
 				<span class="sr-only">Loading page</span>
-			</div>{/if}
+			</div>
+		{/if}
 		<div
 			data-collapsed={isCollapsed}
 			class="group z-50 order-last flex w-full shrink-0 flex-col bg-card px-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 data-[collapsed=true]:py-0 data-[collapsed=true]:pb-[max(0.5rem,env(safe-area-inset-bottom))] data-[collapsed=true]:pt-1 md:order-first md:h-full md:w-24 md:px-0 md:pb-0 md:pt-0 md:data-[collapsed=true]:py-0"

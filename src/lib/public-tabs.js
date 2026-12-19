@@ -56,3 +56,15 @@ export function loadStats() {
 		});
 	return statsRequest;
 }
+
+export async function fetchHomeLinks(fetch) {
+	try {
+		const response = await fetch('/api/home-data?section=links', { credentials: 'omit' });
+		if (!response.ok) throw new Error('Could not load public links');
+		const { top, recent } = await response.json();
+		if (!Array.isArray(top) || !Array.isArray(recent)) throw new Error('Invalid public links');
+		return { top, recent, hasError: false };
+	} catch {
+		return { top: [], recent: [], hasError: true };
+	}
+}

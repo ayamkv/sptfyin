@@ -1,6 +1,11 @@
 <script>
-	import { onMount, untrack } from 'svelte';
-	import { invalidatePublicTabs, loadStats, STATS_INTERVAL } from '$lib/public-tabs';
+	import { onMount } from 'svelte';
+	import {
+		fetchHomeLinks,
+		invalidatePublicTabs,
+		loadStats,
+		STATS_INTERVAL
+	} from '$lib/public-tabs';
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { toast } from 'svelte-sonner';
@@ -25,6 +30,7 @@
 	import HomeErrorDialog from '$lib/components/home/home-error-dialog.svelte';
 
 	const { data } = $props();
+	const initialLists = () => data;
 	let listsChanged = false;
 
 	let visible = $state(false);
@@ -45,13 +51,12 @@
 	});
 	let footerHeight = $state(0);
 	let cornerSize = $derived(footerHeight / 2);
-	let records = $state(untrack(() => data.recent ?? []));
+	let records = $state(initialLists().recent ?? []);
 	let ownedLinks = $state([]);
-	let topRecords = $state(untrack(() => data.top ?? []));
+	let topRecords = $state(initialLists().top ?? []);
 	let activeTab = $state('recent');
 	let loading = $state(false);
-	let recentLoading = $state(untrack(() => Boolean(data.pending)));
-	let topLoading = $state(untrack(() => Boolean(data.pending)));
+	let listsLoading = $state(Boolean(initialLists().pending || initialLists().hasError));
 	let statsLoading = $state(true);
 	let ownedLinksLoading = $state(false);
 	let deletingOwnedLinkId = $state('');
@@ -200,13 +205,13 @@
 	onMount(() => {
 		void loadOwnedLinks();
 		void refreshStats();
-		data.pending?.then((result) => {
+		const pending = data.pending ?? (data.hasError ? fetchHomeLinks(fetch) : null);
+		pending?.then((result) => {
 			if (!listsChanged) {
 				records = result.recent;
 				topRecords = result.top;
 			}
-			recentLoading = false;
-			topLoading = false;
+			listsLoading = false;
 		});
 		const timer = setInterval(() => {
 			if (!document.hidden) void refreshStats();
@@ -791,8 +796,8 @@
 		{topRecords}
 		{ownedLinks}
 		bind:activeTab
-		{recentLoading}
-		{topLoading}
+		recentLoading={listsLoading}
+		topLoading={listsLoading}
 		{ownedLinksLoading}
 		{requestDeleteOwnedLink}
 		{deletingOwnedLinkId}
@@ -853,8 +858,8 @@
 			{topRecords}
 			{ownedLinks}
 			bind:activeTab
-			{recentLoading}
-			{topLoading}
+			recentLoading={listsLoading}
+			topLoading={listsLoading}
 			{ownedLinksLoading}
 			{requestDeleteOwnedLink}
 			{deletingOwnedLinkId}
