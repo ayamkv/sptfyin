@@ -3,6 +3,9 @@ name: Release Please
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+
+concurrency: release-please-main
 
 permissions:
   contents: write
@@ -10,6 +13,7 @@ permissions:
 
 jobs:
   release-please:
+    if: github.ref == 'refs/heads/main'
     name: Prepare release
     runs-on: ubuntu-latest
     steps:
@@ -18,3 +22,14 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Apply reviewed notes on the release PR
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { prepare } = await import('${{ github.workspace }}/scripts/release-notes.mjs')
+            await prepare({ github, context })
