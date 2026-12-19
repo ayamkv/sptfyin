@@ -1,4 +1,4 @@
-import { origin } from '$lib/seo';
+import { origin, shouldNoindex } from '$lib/seo';
 import PocketBase from 'pocketbase';
 import { dev } from '$app/environment';
 import {
@@ -49,6 +49,10 @@ export const handle = async ({ event, resolve }) => {
 	event.locals.user = pb.authStore.model;
 
 	const response = await resolve(event);
+	// Let crawlers follow short-link redirects without indexing bot preview pages.
+	if (response.status === 200 && shouldNoindex(event.route.id)) {
+		response.headers.set('X-Robots-Tag', 'noindex');
+	}
 
 	if (!isRedirectRoute && pb.authStore.isValid && pb.authStore.model?.id) {
 		const guestSecret = getGuestSessionSecret(event.cookies);

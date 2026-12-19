@@ -1,4 +1,5 @@
 <script>
+	import { homeJsonLd } from '$lib/seo';
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
@@ -702,6 +703,8 @@
 </script>
 
 <svelte:head>
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -- Static JSON-LD with escaped angle brackets. -->
+	{@html homeJsonLd}
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:image" content="https://sptfy.in/og.png" />
 	<meta name="twitter:creator" content="@sptfyin" />
