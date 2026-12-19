@@ -185,6 +185,7 @@
 				variant="ghost"
 				class="rd-shadow-nav size-10 rounded-2xl border border-secondary/20 bg-secondary/20 p-0 text-foreground"
 				onclick={handlePreviewCopy}
+				disabled={!qrUrl}
 				aria-label="copy short URL"
 			>
 				<Copy class="size-5" aria-hidden="true" />
@@ -274,36 +275,41 @@
 				/>
 			</form>
 			<div class="mobile-home-main-box-continue my-2">
-				<p class="text-[0.5625rem] leading-tight text-rd-muted">
+				<p class="text-[0.6875rem] leading-tight text-rd-muted">
 					by continuing, you agree to
-					<a href={resolve('/@/about/privacy')} class="underline">privacy policy</a> and
-					<a href={resolve('/@/about/terms')} class="underline">terms</a>.
+					<a href={resolve('/@/about/privacy')} class="inline-flex min-h-6 items-center underline"
+						>privacy policy</a
+					>
+					and
+					<a href={resolve('/@/about/terms')} class="inline-flex min-h-6 items-center underline"
+						>terms</a
+					>.
 				</p>
 			</div>
 		</section>
 
 		<div
-			class="mobile-home-footer-bar rd-squircle rd-shadow-inset relative z-0 -mt-[0.5rem] ml-auto flex h-[2.875rem] w-[12.4375rem] items-center justify-center gap-4 rounded-b-2xl bg-card px-4 pt-2 leading-none"
+			class="mobile-home-footer-bar rd-squircle rd-shadow-inset relative z-0 -mt-[0.5rem] ml-auto flex h-[2.875rem] w-[min(15rem,100%)] items-center justify-evenly gap-1 rounded-b-2xl bg-card px-1 pt-2 leading-none"
 		>
 			{#each footerLinks as link (link.label1)}
 				{#if link.external}
 					<button
 						type="button"
 						onclick={() => globalThis.open(link.href, '_blank', 'noopener,noreferrer')}
-						class="text-center text-[0.5rem] leading-none text-rd-muted underline underline-offset-1"
+						class="min-h-9 min-w-10 content-center px-1 text-center text-[0.6875rem] leading-none text-rd-muted underline underline-offset-1"
 						>{link.label1}{#if link.label2}<br />{link.label2}{/if}</button
 					>
 				{:else}
 					<a
 						href={resolve(link.href)}
-						class="text-center text-[0.5rem] leading-none text-rd-muted underline underline-offset-1"
+						class="min-h-9 min-w-10 content-center px-1 text-center text-[0.6875rem] leading-none text-rd-muted underline underline-offset-1"
 						>{link.label1}{#if link.label2}<br />{link.label2}{/if}</a
 					>
 				{/if}
 			{/each}
 		</div>
 
-		<div class="mobile-home-links-wrapper -mt-3">
+		<div class="mobile-home-links-wrapper mt-2">
 			<div
 				class="mobile-home-links-tab rd-shadow-inset relative z-0 grid h-[3.375rem] w-[5.1875rem] grid-rows-[auto_auto_1fr] rounded-t-2xl bg-card"
 			>
@@ -370,3 +376,22 @@
 		</section>
 	</div>
 </div>
+
+<style>
+	@media (max-height: 700px) {
+		.mobile-home-root {
+			padding-top: 0.5rem;
+			gap: 0.5rem;
+		}
+		.mobile-home-url-preview,
+		.mobile-home-main-box {
+			padding-block: 0.5rem;
+		}
+		.mobile-home-main-box-continue {
+			margin-block: 0.25rem;
+		}
+		.mobile-home-links-wrapper {
+			margin-top: 0;
+		}
+	}
+</style>

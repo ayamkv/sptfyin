@@ -1,4 +1,5 @@
 <script>
+	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { MousePointerClick } from 'lucide-svelte';
 	import { Turnstile } from 'svelte-turnstile';
@@ -27,6 +28,14 @@
 
 	let isMobile = $derived(variant === 'mobile');
 	let itemLimit = $derived(isMobile ? 2 : 4);
+
+	async function selectTab(id, button) {
+		activeTab = id;
+		if (isMobile) {
+			await tick();
+			button.closest('section')?.scrollIntoView({ block: 'nearest' });
+		}
+	}
 
 	const tabs = [
 		{ id: 'mylinks', label: 'my links', edgeClass: 'rounded-l-2xl', borderSide: 'border-r-0' },
@@ -75,7 +84,7 @@
 	<a
 		href={resolve(`/${item.id_url}`)}
 		class={isMobile
-			? 'font-normal text-foreground'
+			? 'block min-w-0 truncate py-3 text-xs font-normal text-foreground'
 			: 'min-w-0 truncate font-normal text-foreground'}
 		target="_blank"
 	>
@@ -87,7 +96,7 @@
 
 <section
 	class={isMobile
-		? 'mobile-home-links-box rd-squircle rd-shadow-panel relative z-10 -mt-[1.6875rem] max-h-[14.375rem] w-full overflow-y-auto rounded-2xl bg-card'
+		? 'mobile-home-links-box rd-squircle rd-shadow-panel relative z-10 -mt-[1.6875rem] w-full rounded-2xl bg-card'
 		: 'rd-squircle rd-shadow-panel overflow-hidden rounded-2xl bg-card pb-4'}
 >
 	<div
@@ -99,10 +108,10 @@
 			{#each tabs as tab (tab.id)}
 				<button
 					type="button"
-					onclick={() => (activeTab = tab.id)}
+					onclick={(event) => selectTab(tab.id, event.currentTarget)}
 					class={[
 						'w-fit cursor-pointer border border-secondary/20 font-light leading-none transition-colors',
-						isMobile ? 'h-8 px-[0.8125rem] text-[0.625rem]' : 'h-9 px-4 text-xs',
+						isMobile ? 'h-9 px-2 text-[0.625rem]' : 'h-9 px-4 text-xs',
 						tab.edgeClass,
 						tab.borderSide,
 						activeTab === tab.id ? 'rd-tab-active' : 'rd-tab-inactive'
@@ -115,7 +124,7 @@
 		<a
 			href={resolve(tabContent.viewAllHref)}
 			class={isMobile
-				? 'offset-0 rd-shadow-raised hover:rd-shadow-inset flex h-8 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-[1.0625rem] text-[0.625rem] font-light leading-none text-secondary-foreground no-underline hover:bg-secondary/80'
+				? 'offset-0 rd-shadow-raised hover:rd-shadow-inset flex h-9 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-3 text-[0.625rem] font-light leading-none text-secondary-foreground no-underline hover:bg-secondary/80'
 				: 'offset-0 rd-shadow-raised flex h-9 w-fit items-center rounded-2xl border border-secondary/20 bg-secondary/20 px-5 text-xs font-light leading-none text-secondary-foreground no-underline hover:bg-secondary/80'}
 		>
 			view all
@@ -177,7 +186,7 @@
 				{#each tabContent.items as item (tabContent.getId(item))}
 					<div
 						class={isMobile
-							? 'mobile-home-link-row flex items-center justify-between gap-3 rounded-md border-b border-muted/90 px-2 py-1.5 text-[0.6875rem] leading-none'
+							? 'mobile-home-link-row flex items-center justify-between gap-3 rounded-md border-b border-muted/90 px-2 text-[0.6875rem] leading-none'
 							: 'flex items-center justify-between gap-4 rounded-lg border-b border-muted/80 px-3 py-2 text-sm leading-none'}
 					>
 						<div class="min-w-0 flex-1 truncate">{@render linkItem(item)}</div>
@@ -185,7 +194,7 @@
 							<button
 								type="button"
 								class={isMobile
-									? 'shrink-0 text-[0.5625rem] text-error underline'
+									? 'min-h-10 shrink-0 px-1 text-xs text-error underline'
 									: 'shrink-0 text-xs text-error underline'}
 								onclick={() => requestDeleteOwnedLink(item)}
 								disabled={deletingOwnedLinkId === item.id}
