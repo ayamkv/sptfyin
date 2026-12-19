@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { load as recent } from './recent/+page.server';
-import { load as top } from './top/+page.server';
+import { load as recent } from './recent/+page';
+import { load as top } from './top/+page';
 
 describe.each([
 	['recent', recent, '-created'],
@@ -15,10 +15,19 @@ describe.each([
 		expect(query.get('sort')).toBe(sort);
 		expect(query.get('perPage')).toBe('10');
 		expect(query.get('page')).toBe('1');
+		expect(query.get('skipTotal')).toBe(name === 'top' ? '1' : null);
 		expect(data.records).toEqual(items);
 		expect(data.hasError).toBe(false);
 		if (name === 'recent') expect(data.totalPages).toBe(3);
 		else expect(query.get('filter')).toBe('(utm_view>0)');
+	});
+	it('keeps server renders independent across requests', async () => {
+		const fetch = vi
+			.fn()
+			.mockResolvedValueOnce(Response.json({ items: [{ id_url: 'first' }] }))
+			.mockResolvedValueOnce(Response.json({ items: [{ id_url: 'second' }] }));
+		expect((await load({ fetch })).records[0].id_url).toBe('first');
+		expect((await load({ fetch })).records[0].id_url).toBe('second');
 	});
 	it('keeps retry available on an upstream failure', async () => {
 		const fetch = vi.fn().mockResolvedValue(Response.json({}, { status: 503 }));
