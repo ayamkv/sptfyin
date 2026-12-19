@@ -1,4 +1,5 @@
 <script>
+	import { invalidatePublicTabs } from '$lib/public-tabs';
 	import { onMount, untrack } from 'svelte';
 	import { MediaQuery, SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -784,6 +785,7 @@
 			}
 
 			const rec = await res.json();
+			invalidatePublicTabs();
 			items = [rec, ...items];
 			totalItems += 1;
 
@@ -925,6 +927,7 @@
 				throw new Error('Failed to delete link');
 			}
 
+			invalidatePublicTabs();
 			items = items.filter((item) => item.id !== itemToDelete.id);
 			totalItems = Math.max(0, totalItems - 1);
 			selectedItems.delete(itemToDelete.id);
@@ -994,6 +997,7 @@
 			if (!res.ok) throw new Error(await res.text());
 			const result = await res.json();
 
+			invalidatePublicTabs();
 			items = items.filter((item) => !result.deleted.includes(item.id));
 			totalItems = Math.max(0, totalItems - result.deleted.length);
 			for (const id of result.deleted) {
@@ -1067,6 +1071,7 @@
 			}
 
 			const updatedRecord = await res.json();
+			invalidatePublicTabs();
 			const itemIndex = items.findIndex((item) => item.id === editingItem.id);
 			if (itemIndex !== -1) {
 				items[itemIndex] = updatedRecord;
@@ -1093,6 +1098,7 @@
 
 	function handlePlaylistsCreated(createdLinks) {
 		if (!Array.isArray(createdLinks) || createdLinks.length === 0) return;
+		invalidatePublicTabs();
 		items = [...createdLinks, ...items];
 		totalItems += createdLinks.length;
 		fetchLinkPreviews(createdLinks);

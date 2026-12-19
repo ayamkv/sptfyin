@@ -1,6 +1,7 @@
+import { publicTab } from '$lib/public-tabs';
 import { getRecentRecords } from '$lib/pocketbase';
 
-export async function load({ fetch }) {
+export const load = publicTab('recent', async (fetch) => {
 	try {
 		const result = await getRecentRecords('viewList', 10, 1, fetch);
 		return {
@@ -11,4 +12,4 @@ export async function load({ fetch }) {
 	} catch {
 		return { records: [], totalPages: 1, hasError: true };
 	}
-}
+});

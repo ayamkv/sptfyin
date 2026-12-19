@@ -1,5 +1,5 @@
 <script>
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import 'iconify-icon';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -11,16 +11,24 @@
 	const NOTE_PAGE = MAX_LINK_PAGES + 1;
 
 	const { data } = $props();
-	let records = $state(untrack(() => data.records));
+	let records = $state(untrack(() => data.records ?? []));
 	let currentPage = $state(1);
 	let itemsPerPage = 10;
-	let actualTotalPages = $state(untrack(() => data.totalPages));
+	let actualTotalPages = $state(untrack(() => data.totalPages ?? 1));
 	let hasHiddenPages = $derived(actualTotalPages > MAX_LINK_PAGES);
 	let visibleTotalPages = $derived(hasHiddenPages ? NOTE_PAGE : actualTotalPages);
 	let hiddenPageCount = $derived(Math.max(0, actualTotalPages - MAX_LINK_PAGES));
 	let isNotePage = $derived(currentPage === NOTE_PAGE && hasHiddenPages);
-	let isLoading = $state(false);
+	let isLoading = $state(untrack(() => Boolean(data.pending)));
 	let hasError = $state(untrack(() => data.hasError));
+	onMount(() => {
+		data.pending?.then((result) => {
+			records = result.records;
+			actualTotalPages = result.totalPages;
+			hasError = result.hasError;
+			isLoading = false;
+		});
+	});
 
 	async function fetchData(page = currentPage) {
 		isLoading = true;

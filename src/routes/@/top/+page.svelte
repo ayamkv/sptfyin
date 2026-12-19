@@ -1,5 +1,5 @@
 <script>
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import 'iconify-icon';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -8,9 +8,17 @@
 	import { formatNumber } from '$lib/utils';
 
 	const { data } = $props();
-	let records = $state(untrack(() => data.records));
-	let isLoading = $state(false);
+	let records = $state(untrack(() => data.records ?? []));
+	let isLoading = $state(untrack(() => Boolean(data.pending)));
 	let hasError = $state(untrack(() => data.hasError));
+	onMount(() => {
+		data.pending?.then((result) => {
+			records = result.records;
+
+			hasError = result.hasError;
+			isLoading = false;
+		});
+	});
 
 	async function retryFetch() {
 		isLoading = true;

@@ -46,7 +46,7 @@
 
 		updateReduceMotion();
 		motionQuery.addEventListener('change', updateReduceMotion);
-		if (!reduceMotion) void loadFlip();
+		if (!reduceMotion && isAuthPath(window.location.pathname)) void loadFlip();
 
 		return () => motionQuery.removeEventListener('change', updateReduceMotion);
 	});
