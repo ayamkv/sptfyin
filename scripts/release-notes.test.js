@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { generateDraft, formatDraft, replaceNotes, prepare } from './release-notes.mjs';
+import { replaceNotes, prepare } from './release-notes.mjs';
 
 const header = '## [0.4.0](compare) (2026-12-19)';
 const current = header + '\n\n### Features\n\n* feat: some change\n\n';
@@ -17,19 +17,25 @@ describe('release notes', () => {
 		expect(() => replaceNotes(current, '0.3.0', 'New notes')).toThrow();
 		expect(() => replaceNotes(current, '0.4.0', '## another version')).toThrow();
 	});
-	it('omits empty sections and rejects malformed model responses', () => {
-		const draft = {
-			intro: 'A quicker way to share.',
-			features: ['Import playlists.'],
-			fixes: [],
-			action: []
+	it('keeps the original draft when notes are missing', async () => {
+		const repo = { full_name: 'example/project' };
+		const pulls = {
+			list: async () => ({
+				data: [{ head: { repo }, base: { repo }, body: '## [999.0.0](compare)' }]
+			})
 		};
-		expect(formatDraft(draft)).toBe(
-			'A quicker way to share.\n\n### What’s new\n\n- Import playlists.'
-		);
-		expect(() => formatDraft({ ...draft, intro: '@everyone' })).toThrow();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			await prepare(
+				{ github: { rest: { pulls } }, context: { repo: { owner: 'example' } } },
+				'0.3.0'
+			);
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining('999.0.0.md'));
+		} finally {
+			warn.mockRestore();
+		}
 	});
-	it('uses the same reviewed copy in the PR and changelog without calling a model', async () => {
+	it('uses the same reviewed copy in the PR and changelog', async () => {
 		const repo = { full_name: 'example/project' };
 		const update = vi.fn();
 		const write = vi.fn();
@@ -56,29 +62,4 @@ describe('release notes', () => {
 		expect(changelog).toContain('Share your playlists');
 		expect(update.mock.calls[0][0].body).toBe(changelog.replace(previous, footer));
 	});
-});
-
-it('turns a model response into sections and stops on provider errors', async () => {
-	const content = JSON.stringify({
-		intro: 'Share your music.',
-		features: ['Import playlists.'],
-		fixes: [],
-		action: []
-	});
-	const request = vi
-		.fn()
-		.mockResolvedValueOnce(Response.json({ choices: [{ message: { content } }] }))
-		.mockResolvedValueOnce(new Response(null, { status: 403 }));
-	vi.stubGlobal('fetch', request);
-	try {
-		const changes = ['feat: playlist import'];
-		const notes = await generateDraft(changes, 'example.md');
-		expect(notes).toBe('Share your music.\n\n### What’s new\n\n- Import playlists.');
-		expect(JSON.parse(request.mock.calls[0][1].body).messages[1].content).toBe(
-			JSON.stringify(changes)
-		);
-		await expect(generateDraft(changes, 'example.md')).rejects.toThrow('403');
-	} finally {
-		vi.unstubAllGlobals();
-	}
 });

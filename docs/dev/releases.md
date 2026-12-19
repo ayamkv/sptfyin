@@ -19,15 +19,13 @@ Releases use two layers:
 5. Merge the release PR.
 6. The new version deploys. The homepage chip requires a matching web update.
 
-## How the draft works
+## Writing release notes
 
-On pushes to main, release-please sets the version from conventional commits. The next step looks for a reviewed Markdown file at `docs/releases/<version>.md`. If present, it uses that file verbatim apart from surrounding whitespace. See [0.4.0](../releases/0.4.0.md).
+Ask Codex to review the changes since the last tag and write the release notes, or write them yourself. Save the result in `docs/releases/<version>.md` and merge it into main before merging the release PR. See [0.4.0](../releases/0.4.0.md).
 
-Otherwise GitHub Models drafts a short introduction and groups related changes under reader-facing headings. The workflow sends up to 900 characters per merged commit message since the previous tag to GitHub Models using the workflow token and `models: read`. No separate API key is required. Keep commit messages free of sensitive information.
+Lead with what people can do now. Use the labels they’ll see in the app, group related changes under third-level headings and mention any steps they need to take. Skip the version heading. Release-please supplies it and the full comparison link.
 
-To correct a draft, copy the notes into the version file and merge that file to main before merging the release PR. Omit the version heading and use third-level headings for sections. Direct edits on the release branch can be overwritten. Check the file again if new changes land before release.
-
-If model access is disabled, the input exceeds the limit or generation fails, the workflow reports a failure. Add the reviewed version file on main and run **Release Please** again. The workflow never merges the release PR. The release heading retains the full comparison link for technical details.
+After release-please runs on main, the workflow copies the matching file into the release PR description and the latest changelog entry. If the file is missing, the original draft stays in place. To revise the notes, update the version file on main. Direct edits to the release branch can be overwritten. Check for changes since the draft was written before publishing.
 
 ## Web update notes
 
