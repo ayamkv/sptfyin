@@ -12,12 +12,18 @@ export function invalidatePublicTabs() {
 	tabs.clear();
 }
 
+export function cachedPublicTab(key) {
+	const entry = browser && tabs.get(key);
+	if (entry?.expires > Date.now()) return entry.data;
+}
+
 export function publicTab(key, read) {
 	return ({ fetch }) => {
 		if (!browser) return read(fetch);
 
+		const cached = cachedPublicTab(key);
+		if (cached) return cached;
 		let entry = tabs.get(key);
-		if (entry?.expires > Date.now()) return entry.data;
 		if (!entry?.pending) {
 			entry = {};
 			tabs.set(key, entry);
