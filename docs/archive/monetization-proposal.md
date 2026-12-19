@@ -428,13 +428,7 @@ Keep `GET /[slug]` redirect reads online during PocketBase maintenance or tempor
 
 ---
 
-**Document Owner:** @ayamkv  
-**Review Date:** Monthly until launch  
-**Status:** Approved - Implementation in Progress
-
 ## Historical terminology
-
-## Language
 
 **Access Tier**:
 A visitor's current product entitlement category. Guests are anonymous; signed-in accounts can be Free or Pro.
