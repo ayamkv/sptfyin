@@ -2,7 +2,7 @@ import { origin, shouldNoindex } from '$lib/seo';
 import PocketBase from 'pocketbase';
 import { dev } from '$app/environment';
 import {
-	clearGuestSession,
+	expiredGuestCookie,
 	getGuestSessionSecret,
 	transferGuestLinksToUser
 } from '$lib/server/guest-links';
@@ -54,13 +54,16 @@ export const handle = async ({ event, resolve }) => {
 		response.headers.set('X-Robots-Tag', 'noindex');
 	}
 
+	// Sign-in actions authenticate during resolve. Kit has already applied its cookie
+	// mutations by then, so append expirations alongside the auth cookie on the response.
+	const extraCookies = [];
 	if (!isRedirectRoute && pb.authStore.isValid && pb.authStore.model?.id) {
 		const guestSecret = getGuestSessionSecret(event.cookies);
 
 		if (guestSecret) {
 			try {
 				await transferGuestLinksToUser(pb, pb.authStore.model.id, guestSecret);
-				clearGuestSession(event.cookies, event.url);
+				extraCookies.push(expiredGuestCookie(event.cookies, event.url));
 			} catch (error) {
 				console.error('[Guest Links] Failed to transfer guest links:', error);
 			}
@@ -69,9 +72,6 @@ export const handle = async ({ event, resolve }) => {
 
 	const hadPbAuthCookie = cookieHeader.includes('pb_auth=');
 	const secureFlag = !dev && event.url.protocol === 'https:';
-
-	// Collect additional Set-Cookie values to append (never overwrite existing ones from routes)
-	const extraCookies = [];
 
 	if (!isRedirectRoute && pb.authStore.isValid && pb.authStore.token) {
 		const exported = pb.authStore.exportToCookie({

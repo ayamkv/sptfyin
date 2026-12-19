@@ -48,8 +48,8 @@ export function ensureGuestSession(cookies, url) {
 	return secret;
 }
 
-export function clearGuestSession(cookies, url) {
-	cookies.delete(GUEST_SESSION_COOKIE, getGuestCookieOptions(url));
+export function expiredGuestCookie(cookies, url) {
+	return cookies.serialize(GUEST_SESSION_COOKIE, '', { ...getGuestCookieOptions(url), maxAge: 0 });
 }
 
 export function buildGuestProofHeaders(secret) {

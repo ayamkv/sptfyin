@@ -29,7 +29,8 @@ cd pocketbase
 In another terminal, run `pnpm dev` from the repository root with the app configured for local PocketBase. Use local test accounts and disposable links. Record the browser, viewport, commit and any failed or skipped checks.
 
 - Open `/@/recent` and `/@/top` and check that both render links or a valid empty state.
-- Create a guest link, sign in using the same browser and check that the link appears once in the dashboard. Refresh and verify that you can still manage it.
+- Create four guest links. Check that only the latest three appear in My links. Sign in using the same browser and verify that all four appear once in the dashboard, including the hidden oldest link. Refresh, edit the oldest link and refresh again to verify the change. Sign out and confirm the guest transfer hint is gone.
+- Repeat after deleting all guest links. The dashboard should be empty for a fresh account. Check the server log for transfer errors and confirm the guest hint disappears after sign-out even when there was nothing to transfer.
 - `/` loads without console error noise and can create a short link.
 - A created `/<slug>` redirects to the expected Spotify URL.
 - `/<slug>/s` loads stats for an existing slug and shows a useful error for a missing slug.
