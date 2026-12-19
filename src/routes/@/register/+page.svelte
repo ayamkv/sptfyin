@@ -132,8 +132,8 @@
 				<p
 					class="mb-4 rounded-xl border border-border bg-background/25 p-3 text-xs leading-tight text-rd-muted"
 				>
-					Any guest links from this browser will move to your new account, including older links
-					you can no longer see here.
+					Any guest links from this browser will move to your new account, including older links you
+					can no longer see here.
 				</p>
 			{/if}
 
