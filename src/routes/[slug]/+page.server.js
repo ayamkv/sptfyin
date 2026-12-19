@@ -31,7 +31,7 @@ export const load = async ({ params, request, locals, platform }) => {
 		const fallback = await resolveRedirectFromKv(kv, slug);
 
 		if (fallback.status === 'hit') {
-			redirect(302, fallback.destination);
+			redirect(302, fallback.destination, { external: true });
 		}
 		if (fallback.status === 'tombstone') {
 			throw error(404, LINK_NOT_FOUND_MESSAGE);
@@ -76,5 +76,5 @@ export const load = async ({ params, request, locals, platform }) => {
 		}
 	}
 
-	redirect(302, link);
+	redirect(302, link, { external: true });
 };

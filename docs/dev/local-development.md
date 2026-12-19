@@ -17,7 +17,7 @@ This guide explains how to set up a complete local development environment with 
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 22.19+ or 24 LTS (CI uses Node 22)
 - pnpm
 - PocketBase v0.23.12 binary (see setup below)
 

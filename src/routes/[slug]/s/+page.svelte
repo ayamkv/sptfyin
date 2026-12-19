@@ -1,7 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import 'iconify-icon';
 
@@ -154,7 +154,7 @@
 
 	async function goToPage(nextPage) {
 		if (nextPage < 1 || nextPage > pagination.totalPages || nextPage === pagination.page) return;
-		const isMock = $page.url.searchParams.get('mock') === '1';
+		const isMock = page.url.searchParams.get('mock') === '1';
 		const mockPart = isMock ? '&mock=1' : '';
 		await goto(`/${encodeURIComponent(slug)}/s?page=${nextPage}${mockPart}`, {
 			noScroll: true,

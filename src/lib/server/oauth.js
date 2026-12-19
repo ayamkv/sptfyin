@@ -84,7 +84,7 @@ export async function startOAuthProvider({ locals, params, url, cookies }) {
 		cookies.set('pb_oauth_popup', '1', { ...cookieOptions, sameSite: 'lax' });
 	}
 
-	throw redirect(302, provider.authUrl + encodeURIComponent(redirectUrl));
+	throw redirect(302, provider.authUrl + encodeURIComponent(redirectUrl), { external: true });
 }
 
 export async function finishOAuthProvider({ locals, params, url, cookies }) {

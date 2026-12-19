@@ -6,7 +6,7 @@
 	import { Home, CircleUserRound, HandHeart, Info, History, Trophy, Cat } from 'lucide-svelte';
 	import { Avatar, AvatarImage, AvatarFallback } from '$lib/components/ui/avatar';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import logo from '$lib/images/logo.svg';
 	import MaintenanceToast from '$lib/components/maintenance-toast.svelte';
@@ -22,7 +22,7 @@
 	let user = $derived(data?.user || null);
 
 	const isCollapsed = true;
-	let currentPath = $derived($page.url.pathname);
+	let currentPath = $derived(page.url.pathname);
 	let isActive = $derived.by(() => (routeLabel) => {
 		if (routeLabel === '/@/about/general' && currentPath.startsWith('/@/about/')) {
 			return true;
