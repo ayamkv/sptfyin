@@ -283,9 +283,9 @@ Hooks in this repo should be the source of truth:
 
 ## Related Files
 
-| File                           | Purpose                      |
-| ------------------------------ | ---------------------------- |
-| `.env.development`             | Dev environment variables    |
-| `.env.development.local`       | Local overrides (gitignored) |
-| `AGENTS.md`                    | AI coding agent guidelines   |
-| `src/lib/dev_task/tasklist.md` | Development task tracking    |
+| File                     | Purpose                      |
+| ------------------------ | ---------------------------- |
+| `.env.development`       | Dev environment variables    |
+| `.env.development.local` | Local overrides (gitignored) |
+| `AGENTS.md`              | AI coding agent guidelines   |
+| `.beads/issues.jsonl`    | Development task tracking    |

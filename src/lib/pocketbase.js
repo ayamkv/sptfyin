@@ -35,10 +35,11 @@ export async function getRecords(collection) {
 	}
 }
 // get recent
-export async function getRecentRecords(collection, perPage = 10, currentPage = 1) {
-	const res = await fetch(
+export async function getRecentRecords(collection, perPage = 10, currentPage = 1, fetcher = fetch) {
+	const res = await fetcher(
 		`${pocketBaseURL}/api/collections/viewList/records?sort=-created&fields=id_url,from,created,subdomain&perPage=${perPage}&page=${currentPage}`
 	);
+	if (!res.ok) throw new Error('Could not load public links');
 	return res.json();
 }
 
@@ -50,10 +51,11 @@ export async function getTotalClicks(collection, perPage = 10, currentPage = 1) 
 }
 
 // Get top links sorted by click count (utm_view)
-export async function getTopLinks(perPage = 10, currentPage = 1) {
-	const res = await fetch(
+export async function getTopLinks(perPage = 10, currentPage = 1, fetcher = fetch) {
+	const res = await fetcher(
 		`${pocketBaseURL}/api/collections/viewList/records?sort=-utm_view&fields=id_url,from,created,subdomain,utm_view&perPage=${perPage}&page=${currentPage}&filter=(utm_view>0)`
 	);
+	if (!res.ok) throw new Error('Could not load public links');
 	return res.json();
 }
 
@@ -148,7 +150,6 @@ export async function generateRandomURL() {
 				});
 
 				if (!records.items.length) {
-					console.log('found id');
 					return shortId;
 				}
 				attempts++;

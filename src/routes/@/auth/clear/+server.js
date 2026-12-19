@@ -4,8 +4,6 @@ import { redirect } from '@sveltejs/kit';
  * Manual auth clearing endpoint for debugging
  */
 export async function GET({ locals, cookies }) {
-	console.log('[Auth Clear] Clearing authentication state');
-
 	// Clear server-side auth
 	if (locals.pb) {
 		locals.pb.authStore.clear();
@@ -26,6 +24,5 @@ export async function GET({ locals, cookies }) {
 	cookies.delete('pb_oauth_provider', cookieOptions);
 	cookies.delete('pb_onboarding', cookieOptions);
 
-	console.log('[Auth Clear] All auth state cleared, redirecting to login');
 	throw redirect(302, '/@/login');
 }

@@ -61,7 +61,6 @@ async function callMicrolink(url) {
 
 	try {
 		const microlinkUrl = `${MICROLINK_API}/?url=${encodeURIComponent(url)}`;
-		console.log('[expand-url] Calling Microlink:', microlinkUrl);
 
 		const response = await fetch(microlinkUrl, {
 			signal: controller.signal
@@ -100,14 +99,12 @@ function extractUrlFromResponse(microlinkResponse, originalUrl) {
 	if (microlinkResponse.redirects && microlinkResponse.redirects.length > 0) {
 		const lastRedirect = microlinkResponse.redirects[microlinkResponse.redirects.length - 1];
 		if (lastRedirect.url) {
-			console.log('[expand-url] Found last redirect:', lastRedirect.url);
 			return lastRedirect.url;
 		}
 	}
 
 	// Fall back to data.url
 	if (microlinkResponse.data?.url) {
-		console.log('[expand-url] Using data.url:', microlinkResponse.data.url);
 		return microlinkResponse.data.url;
 	}
 
@@ -150,15 +147,12 @@ export async function POST({ request }) {
 	}
 
 	try {
-		console.log('[expand-url] Starting expansion for:', url);
-
 		// Step 1: First Microlink call to get redirect chain
 		const firstResponse = await callMicrolink(url);
 		let currentUrl = extractUrlFromResponse(firstResponse, url);
 
 		// Check if we already got a Spotify destination URL
 		if (isSpotifyDestination(currentUrl)) {
-			console.log('[expand-url] Got destination URL on first call:', currentUrl);
 			return json({
 				expanded: currentUrl,
 				original: url,
@@ -168,8 +162,6 @@ export async function POST({ request }) {
 
 		// Step 2: If still a short link, call Microlink again
 		if (isShortLink(currentUrl)) {
-			console.log('[expand-url] Still a short link, making second call:', currentUrl);
-
 			const secondResponse = await callMicrolink(currentUrl);
 			currentUrl = extractUrlFromResponse(secondResponse, currentUrl);
 
@@ -184,8 +176,6 @@ export async function POST({ request }) {
 			console.error('[expand-url] Failed to resolve to Spotify URL. Final URL:', currentUrl);
 			throw error(400, 'Could not resolve to a valid Spotify URL');
 		}
-
-		console.log('[expand-url] Successfully expanded to:', currentUrl);
 
 		return json({
 			expanded: currentUrl,
