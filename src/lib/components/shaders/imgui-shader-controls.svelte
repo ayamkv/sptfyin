@@ -237,6 +237,7 @@
 	}
 
 	onMount(() => {
+		if (!import.meta.env.DEV) return;
 		if (!canvas) return;
 
 		let frame = 0;
