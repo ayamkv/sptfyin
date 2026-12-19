@@ -27,6 +27,6 @@ The interaction sample is too small to establish field INP. The lab results alon
 
 ## After deployment
 
-- Check that www redirects to the same path and query on the apex host, including static assets. The Pages domain must be active for this to work.
+- Check that www redirects pages and short links to the same path and query on the apex host. The SvelteKit hook serves these redirects. Static assets, robots.txt and the sitemap bypass the hook and can be served on both hosts. Keep their sitemap URLs on the apex host. A redirect for all assets would require a Cloudflare zone rule.
 - Verify the live robots file includes the sitemap after Cloudflare adds its own directives. Submit https://sptfy.in/sitemap.xml to Search Console and inspect the homepage canonical.
 - Compare the same 28-day windows for branded terms and Spotify shortener searches separately. Segment by country and device before attributing a change to this release.
