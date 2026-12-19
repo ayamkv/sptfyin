@@ -2,20 +2,24 @@
 
 ## [0.4.0](https://github.com/ayamkv/sptfyin/compare/v0.3.0...v0.4.0) (2026-12-19)
 
+You can now put one link in your bio for all your playlists. Your public profile at `sptfy.in/u/yourname` gives listeners a place to browse your Spotify links.
 
-### Features
+### Share your playlists
 
-* add public profile pages (/u/[username]) ([#76](https://github.com/ayamkv/sptfyin/issues/76)) ([050bf1b](https://github.com/ayamkv/sptfyin/commit/050bf1bc678d2f8552a9fb96cca11f3e6dd51cc8))
-* add Spotify playlist link import and batch shortening ([#78](https://github.com/ayamkv/sptfyin/issues/78)) ([4bb62fb](https://github.com/ayamkv/sptfyin/commit/4bb62fbf979d416a601e7bbdbc4f5196cf810dd0))
-* enhance admin panel with user search, link moderation, health, and redesign UI ([#79](https://github.com/ayamkv/sptfyin/issues/79)) ([b24e736](https://github.com/ayamkv/sptfyin/commit/b24e736e07179bb1d9b72ff02b8d86e8d1a8b876))
-* polish user dashboard UI with redesign language, QR, sorting, and infinite scroll ([#80](https://github.com/ayamkv/sptfyin/issues/80)) ([736b452](https://github.com/ayamkv/sptfyin/commit/736b452b02bc150ab41448056ea8a7b4f600a40f))
-* Wave 3 & 4 — dashboard fixes, Spotify oEmbed, /[slug]/s analytics redesign & unified pages ([#90](https://github.com/ayamkv/sptfyin/issues/90)) ([d049b03](https://github.com/ayamkv/sptfyin/commit/d049b031ed86e04fea9a5adb33d69e5b3deaeed8))
+Open **Public profile** beside your username in the dashboard to see what visitors will see. Use the share button on that page to send someone your profile.
 
+If you’ve already got a collection of playlists on Spotify, you can bring them over together. Choose **Import** in the dashboard, select the playlists you want and create a short link for each one. If a playlist is missing, choose **Paste links** and paste its Spotify URL.
 
-### Bug Fixes
+### See how your links are doing
 
-* clear deleted guest previews, improve mobile links and retry verification ([#98](https://github.com/ayamkv/sptfyin/issues/98)) ([b0f2811](https://github.com/ayamkv/sptfyin/commit/b0f28114417c5e12c3c5bf91f6c49af59555f0ba))
-* shared app shell, desktop scroll unlock, mobile card overflow, and home polish ([#89](https://github.com/ayamkv/sptfyin/issues/89)) ([320a584](https://github.com/ayamkv/sptfyin/commit/320a584754c052e6d505dab64b3477b228725829))
+- Sort your dashboard links and scroll to load more. If you’re making a poster or flyer, you can grab a QR code for a link right there.
+- Add `/s` to the end of a short link to see its click history. Switch between **Detailed** and **Icon-only** to see more recent clicks at a glance.
+
+### A few everyday fixes
+
+- If verification takes longer than 15 seconds, you can retry without retyping your Spotify URL or custom ending.
+- When you delete a guest link, the preview clears so you can’t accidentally copy a dead link.
+- On smaller phones, recent links are easier to tap and sit above the navigation bar.
 
 ## [0.3.0](https://github.com/ayamkv/sptfyin/compare/v0.2.0...v0.3.0) (2026-12-12)
 
