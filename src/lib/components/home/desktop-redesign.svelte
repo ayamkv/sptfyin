@@ -163,6 +163,7 @@
 					variant="ghost"
 					class="rd-shadow-nav size-10 rounded-2xl border border-secondary/20 bg-secondary/20 p-0 text-foreground hover:bg-background/50"
 					onclick={handlePreviewCopy}
+					disabled={!qrUrl}
 					aria-label="copy short URL"
 				>
 					<Copy class="size-5" aria-hidden="true" />

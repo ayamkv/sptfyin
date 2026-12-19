@@ -31,7 +31,18 @@
 	let customizeExpanded = $state(false);
 	let customShortId = $state('');
 	let turnstileResponse = $state();
-	let turnstileStatus = $state('pending'); // 'pending' | 'verifying' | 'verified' | 'error' | 'expired'
+	let turnstileStatus = $state('pending');
+
+	// Turnstile tokens expire after five minutes, even after the widget is hidden.
+	$effect(() => {
+		if (!turnstileResponse) return;
+		const timeout = setTimeout(() => {
+			turnstileResponse = undefined;
+			turnstileStatus = 'expired';
+			visible = true;
+		}, 300000);
+		return () => clearTimeout(timeout);
+	});
 	let footerHeight = $state(0);
 	let cornerSize = $derived(footerHeight / 2);
 	let records = $state(getInitialHomeData()?.recent ?? []);
@@ -52,7 +63,7 @@
 	let reset = $state();
 	let preGeneratedUrlId = $state();
 	let preGeneratedSlugPromise = null;
-	let lastCreatedShortId = $state();
+	let lastCreated = $state();
 	let maintenanceNow = $state(Date.now());
 	let maintenanceActive = $derived(isMaintenanceActive(maintenanceNow));
 	let isDesktopViewport = $state(false);
@@ -82,7 +93,7 @@
 	let shortIdDisplay = $derived(
 		customShortId && customShortId.length > 0
 			? customShortId
-			: lastCreatedShortId || preGeneratedUrlId || '****'
+			: (lastCreated?.subdomain === selected && lastCreated.id_url) || preGeneratedUrlId || '****'
 	);
 
 	let sanitizedCustomShortId = $derived(sanitizeCustomSlug(customShortId));
@@ -95,7 +106,10 @@
 
 	let qrDomain = $derived(selected === 'sptfy.in' ? 'sptfy.in' : `${selected}.sptfy.in`);
 	let previewShortURL = $derived(`https://${qrDomain}/${shortIdDisplay}`);
-	let qrUrl = $derived(generateQrDataUrl(previewShortURL));
+	let canShare = $derived(
+		lastCreated?.subdomain === selected && lastCreated.id_url === shortIdDisplay
+	);
+	let qrUrl = $derived(canShare ? generateQrDataUrl(previewShortURL) : undefined);
 	let inputText = $state(null);
 	let isError = $state(false);
 	let alertDialogTitle = $state('');
@@ -103,7 +117,7 @@
 	let errorIconDefault = 'fluent-emoji:crying-cat';
 	let errorIcon = $state(errorIconDefault);
 	let errorCode = $state();
-	let fullShortURL = $state();
+
 	let errorMessage = $state();
 	let isExpandingUrl = $state(false);
 
@@ -556,14 +570,14 @@
 			inputText = '';
 			customShortId = '';
 			resetSlugCheckState();
-			lastCreatedShortId = url_id;
+			lastCreated = dataForm;
 			await loadOwnedLinks();
 
 			const newRecord = {
 				id_url: url_id,
 				from: originalInputText,
 				created: new Date().toISOString(),
-				subdomain: selected
+				subdomain: dataForm.subdomain
 			};
 			records = [newRecord, ...records].slice(0, 4);
 			totalLinkCreated = (totalLinkCreated || 0) + 1;
@@ -581,7 +595,6 @@
 			visible = true;
 			promiseResolve();
 			loading = false;
-			fullShortURL = `https://${selected === 'sptfy.in' ? 'sptfy.in' : `${selected}.sptfy.in`}/${url_id}`;
 		} catch (err) {
 			loading = false;
 			const nextMessage = err.response?.data ?? null;
@@ -625,8 +638,9 @@
 	};
 
 	async function handlePreviewCopy() {
+		if (!canShare) return;
 		try {
-			await navigator.clipboard.writeText(fullShortURL || previewShortURL);
+			await navigator.clipboard.writeText(previewShortURL);
 			toast.success('copied!', {
 				description: 'short link copied to your clipboard'
 			});
@@ -663,6 +677,10 @@
 			}
 
 			ownedLinks = ownedLinks.filter((item) => item.id !== link.id);
+			records = records.filter((item) => item.id_url !== link.id_url);
+			topRecords = topRecords.filter((item) => item.id_url !== link.id_url);
+			if (lastCreated?.id_url === link.id_url) lastCreated = undefined;
+			if (preGeneratedUrlId === link.id_url) preGeneratedUrlId = undefined;
 			toast.success('link deleted');
 		} catch (err) {
 			console.error('[Home] Failed to delete owned link:', err);

@@ -12,6 +12,7 @@
 		class: className = ''
 	} = $props();
 
+	let needsRetry = $derived(['error', 'expired', 'slow'].includes(turnstileStatus));
 	let isValidating = $derived(!maintenanceActive && !loading && turnstileStatus !== 'verified');
 	let submitButtonState = $derived(
 		maintenanceActive ? 'maintenance' : loading ? 'loading' : isValidating ? 'validating' : 'ready'
@@ -22,14 +23,16 @@
 			: loading
 				? 'loading...'
 				: isValidating
-					? 'validating...'
+					? needsRetry
+						? 'verification needed'
+						: 'validating...'
 					: 'short It!'
 	);
 </script>
 
-<Button class={className} type="submit" {disabled}>
+<Button class={className} type="submit" disabled={disabled || isValidating}>
 	<span class="flex w-[2.125rem] shrink-0 items-center justify-center">
-		{#if isValidating}
+		{#if isValidating && !needsRetry}
 			<span class="waverows-spinner shrink-0" aria-hidden="true"></span>
 		{:else if loading}
 			<Loader
@@ -58,7 +61,7 @@
 		{#if !loading}
 			{#if turnstileStatus === 'verified'}
 				<ShieldCheck class="h-4 w-4 text-emerald-900" aria-hidden="true" />
-			{:else if turnstileStatus === 'error' || turnstileStatus === 'expired'}
+			{:else if needsRetry}
 				<ShieldQuestion class="h-4 w-4 text-red-900" aria-hidden="true" />
 			{:else}
 				<Shield class="h-4 w-4 animate-pulse" aria-hidden="true" />

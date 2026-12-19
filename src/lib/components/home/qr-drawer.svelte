@@ -40,6 +40,7 @@
 	type="button"
 	variant="ghost"
 	class={triggerClass}
+	disabled={!qrUrl}
 	aria-label="open QR code"
 	onclick={() => (qrDrawerOpen = true)}
 >
