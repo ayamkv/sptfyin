@@ -27,8 +27,11 @@ vite.config.ts.timestamp-*
 dev-prompts
 .clinerules
 .wrangler/
-src/routes/debug/
+src/routes/debug/*
+!src/routes/debug/+server.js
+!src/routes/debug/server.test.js
 
+development/screen.png
 src/lib/dev_task/
 .roo/mcp.json
 

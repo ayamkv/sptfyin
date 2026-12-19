@@ -1,5 +1,5 @@
 <script>
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { MediaQuery, SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { Turnstile } from 'svelte-turnstile';
@@ -32,10 +32,11 @@
 	let shouldUseDesktop = $derived(isDesktop?.current ?? isDesktopFallback);
 
 	let user = $derived(data.user);
-	let items = $state(data.initial?.items || []);
-	let currentPage = $state(data.initial?.page || 1);
-	let totalPages = $state(data.initial?.totalPages || 1);
-	let totalItems = $state(data.initial?.totalItems || 0);
+	const initialLinks = untrack(() => data.initial);
+	let items = $state(initialLinks?.items || []);
+	let currentPage = $state(initialLinks?.page || 1);
+	let totalPages = $state(initialLinks?.totalPages || 1);
+	let totalItems = $state(initialLinks?.totalItems || 0);
 	let loadingMore = $state(false);
 	let searchingServer = $state(false);
 	let hasMore = $derived(currentPage < totalPages);
@@ -716,6 +717,7 @@
 
 	function openCreateDialog() {
 		createFormError = '';
+		turnstileToken = '';
 		createDialogOpen = true;
 	}
 
@@ -1322,19 +1324,19 @@
 				</p>
 			{/if}
 
-			<div class="max-h-[64px] max-w-[300px]">
+			<div hidden={!!turnstileToken} class="max-h-[64px] max-w-[300px]">
 				<Turnstile
 					class="relative inline-block h-[64px] w-[300px]"
 					siteKey={import.meta.env.VITE_CF_SITE_KEY}
 					theme="dark"
 					retry="auto"
-					bind:token={turnstileToken}
 					bind:reset
 					on:callback={(event) => {
 						turnstileToken = event.detail.token;
 						createFormError = '';
 					}}
 					on:error={(event) => {
+						turnstileToken = '';
 						console.error('Turnstile error:', event.detail);
 					}}
 					on:expired={() => {
@@ -1442,6 +1444,7 @@
 				type="button"
 				onclick={refreshLinks}
 				title="Refresh links"
+				aria-label="Refresh links"
 				class="rd-squircle rd-shadow-raised hover:rd-shadow-inset inline-flex h-9 w-9 items-center justify-center rounded-xl border border-secondary/20 bg-secondary/20 text-secondary-foreground transition"
 			>
 				<iconify-icon

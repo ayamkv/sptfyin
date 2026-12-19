@@ -10,10 +10,7 @@ const config = {
 		})
 	],
 	kit: {
-		adapter: cloudflare(),
-		csrf: {
-			checkOrigin: true
-		}
+		adapter: cloudflare()
 	}
 };
 

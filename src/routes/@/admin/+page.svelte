@@ -1,5 +1,5 @@
 <script>
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import 'iconify-icon';
 	import * as Table from '$lib/components/ui/table';
@@ -134,7 +134,7 @@
 		usersLoading = true;
 		usersError = '';
 		try {
-			const params = new URLSearchParams({ page: String(page), perPage: '20' });
+			const params = new SvelteURLSearchParams({ page: String(page), perPage: '20' });
 			if (userQuery.trim()) params.set('q', userQuery.trim());
 			const res = await fetch(`/api/admin/users?${params.toString()}`);
 			const payload = await res.json().catch(() => ({}));
@@ -153,7 +153,7 @@
 		linksLoading = true;
 		linksError = '';
 		try {
-			const params = new URLSearchParams({ page: String(page), perPage: '20' });
+			const params = new SvelteURLSearchParams({ page: String(page), perPage: '20' });
 			if (linkQuery.trim()) params.set('q', linkQuery.trim());
 			const res = await fetch(`/api/admin/links?${params.toString()}`);
 			const payload = await res.json().catch(() => ({}));
