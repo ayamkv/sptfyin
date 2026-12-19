@@ -1,3 +1,4 @@
+import { origin } from '$lib/seo';
 import PocketBase from 'pocketbase';
 import { dev } from '$app/environment';
 import {
@@ -24,6 +25,9 @@ export function shouldRefreshAuth(event) {
 
 /** @type {import('@sveltejs/kit').Handle} */
 export const handle = async ({ event, resolve }) => {
+	if (event.url.hostname === 'www.sptfy.in') {
+		return Response.redirect(origin + event.url.pathname + event.url.search, 308);
+	}
 	const pb = new PocketBase(pocketBaseURL);
 	const isRedirectRoute = event.route?.id === '/[slug]';
 

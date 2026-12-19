@@ -1,5 +1,6 @@
 <script>
 	import '../app.css';
+	import { canonicalUrl } from '$lib/seo';
 	import { Toaster } from '$lib/components/ui/sonner';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { Button } from '$lib/components/ui/button';
@@ -23,6 +24,7 @@
 
 	const isCollapsed = true;
 	let currentPath = $derived(page.url.pathname);
+	let canonical = $derived(canonicalUrl(currentPath));
 	let isActive = $derived.by(() => (routeLabel) => {
 		if (routeLabel === '/@/about/general' && currentPath.startsWith('/@/about/')) {
 			return true;
@@ -167,6 +169,10 @@
 		}
 	});
 </script>
+
+<svelte:head>
+	{#if canonical}<link rel="canonical" href={canonical} />{/if}
+</svelte:head>
 
 <Toaster duration={4000} position="top-center" />
 <MaintenanceToast />

@@ -703,7 +703,7 @@
 
 <svelte:head>
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:image" content="https://www.sptfy.in/og.png" />
+	<meta name="twitter:image" content="https://sptfy.in/og.png" />
 	<meta name="twitter:creator" content="@sptfyin" />
 	<meta
 		name="twitter:description"
@@ -718,15 +718,16 @@
 		name="description"
 		content="make your Spotify URLs looks clean with sptfy.in, without ads, paywalls or other nonsense. just paste the link and you're done!😸"
 	/>
-	<link rel="canonical" href="https://www.sptfy.in/" />
+	<meta property="og:site_name" content="sptfy.in" />
+	<meta property="og:image:alt" content="sptfy.in - free spotify link shortener" />
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://www.sptfy.in/" />
-	<meta property="og:title" content="free spotify link shortener" />
+	<meta property="og:url" content="https://sptfy.in/" />
+	<meta property="og:title" content="sptfy.in - free spotify link shortener" />
 	<meta
 		property="og:description"
 		content="make your Spotify URLs looks clean with sptfy.in, without ads, paywalls or other nonsense. just paste the link and you're done!😸"
 	/>
-	<meta property="og:image" content="https://www.sptfy.in/og.png" />
+	<meta property="og:image" content="https://sptfy.in/og.png" />
 </svelte:head>
 
 {#if browser}
