@@ -30,14 +30,22 @@ export default defineConfig({
 		exclude: ['@mori2003/jsimgui']
 	},
 	resolve: {
-		alias: {
-			'./loader-freetype-extensions.js': fileURLToPath(
-				new URL(
-					'./node_modules/@mori2003/jsimgui/build/loader-extensions-freetype.js',
-					import.meta.url
+		alias: [
+			// Cloudflare Pages provides Web Crypto without the Node compatibility flag.
+			{
+				find: /^nanoid$/,
+				replacement: fileURLToPath(new URL('./index.browser.js', import.meta.resolve('nanoid')))
+			},
+			{
+				find: './loader-freetype-extensions.js',
+				replacement: fileURLToPath(
+					new URL(
+						'./node_modules/@mori2003/jsimgui/build/loader-extensions-freetype.js',
+						import.meta.url
+					)
 				)
-			)
-		}
+			}
+		]
 	},
 	server: {
 		allowedHosts: ['jf'],
