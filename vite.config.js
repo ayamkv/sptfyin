@@ -1,7 +1,6 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
-// import mkcert from'vite-plugin-mkcert'
 
 export default defineConfig({
 	esbuild: {
