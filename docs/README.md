@@ -1,7 +1,7 @@
 # Documentation Hub
 
 Owner: @ayamkv
-Last updated: 2026-06-04
+Last updated: 2026-12-19
 Audience: all
 Status: active
 
@@ -11,7 +11,7 @@ Use this page as the single entry point for project docs.
 
 | Area             | Path                            | Purpose                                               |
 | ---------------- | ------------------------------- | ----------------------------------------------------- |
-| Product          | `docs/product/roadmap.md`       | Monetization, feature strategy, and rollout phases    |
+| Product          | `docs/product/roadmap.md`       | Free product priorities and open decisions            |
 | Development      | `docs/dev/local-development.md` | Local setup, PocketBase dev workflow, troubleshooting |
 | Releases         | `docs/dev/releases.md`          | Versioning, changelog, and public update workflow     |
 | Operations       | `docs/ops/migration-runbook.md` | PocketBase VPS migration and maintenance runbook      |

@@ -2,7 +2,7 @@
 
 # [sptfy.in](https://sptfy.in) ![GitHub deployments](https://img.shields.io/github/deployments/ayamkv/sptfyin/production)
 
-sptfyin is a simple spotify link shortener,
+sptfyin is a free spotify link shortener.
 
 paste your spotify track, album, or playlist url → slap on a custom back half (optional) → done. ✨
 

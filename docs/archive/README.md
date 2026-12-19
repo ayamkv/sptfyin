@@ -1,7 +1,7 @@
 # Archive and Legacy Paths
 
 Owner: @ayamkv
-Last updated: 2026-06-04
+Last updated: 2026-12-19
 Audience: all
 Status: active
 
@@ -16,6 +16,8 @@ Moved on 2026-02-27:
 - `docs/MIGRATION-RUNBOOK.md` -> `docs/ops/migration-runbook.md`
 
 Archived planning docs:
+
+- [Monetization proposal](monetization-proposal.md) records the earlier Free and Pro model. The [current roadmap](../product/roadmap.md) supersedes it.
 
 - `docs/dev/stability-sprint-2026-03.md` - March 2026 feature-freeze and hardening plan.
 
