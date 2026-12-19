@@ -238,7 +238,8 @@
 				<p
 					class="mb-4 rounded-xl border border-border bg-background/25 p-3 text-xs leading-tight text-rd-muted"
 				>
-					You have guest links on this device. Signing in will move them into your account.
+					Signing in moves any guest links from this browser to your account, including older links
+					you can no longer see here.
 				</p>
 			{/if}
 
