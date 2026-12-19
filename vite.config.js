@@ -1,9 +1,29 @@
+import cloudflare from '@sveltejs/adapter-cloudflare';
+import { mdsvex } from 'mdsvex';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 
+/** @type {import('@sveltejs/kit').Config} */
+const config = {
+	extensions: ['.svelte', '.svx', '.md'],
+	preprocess: [
+		mdsvex({
+			extensions: ['.svx', '.md']
+		})
+	],
+	alias: { $lib: 'src/lib' },
+	adapter: cloudflare()
+};
+
 export default defineConfig({
-	esbuild: {
+	// Keep Kit redirect classes and Svelte component context shared during dev SSR.
+	ssr: {
+		external:
+			process.env.NODE_ENV === 'development' ? ['@sveltejs/kit', '@sveltejs/kit/internal'] : [],
+		noExternal: ['runed', 'bits-ui', 'svelte-toolbelt', 'esm-env']
+	},
+	oxc: {
 		pure: ['console.log']
 	},
 	optimizeDeps: {
@@ -25,5 +45,5 @@ export default defineConfig({
 			allow: [searchForWorkspaceRoot(process.cwd())]
 		}
 	},
-	plugins: [sveltekit()]
+	plugins: [sveltekit(config)]
 });

@@ -9,12 +9,14 @@ vi.mock('pocketbase', () => {
 		expression.replace(/\{:(\w+)\}/g, (_, key) => `'${String(params[key] ?? '')}'`)
 	);
 	return {
-		default: vi.fn(() => ({
-			collection: () => ({
-				getList: mockGetList
-			}),
-			filter: mockFilter
-		}))
+		default: vi.fn(function () {
+			return {
+				collection: () => ({
+					getList: mockGetList
+				}),
+				filter: mockFilter
+			};
+		})
 	};
 });
 
