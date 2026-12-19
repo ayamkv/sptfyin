@@ -37,6 +37,12 @@ In another terminal, run `pnpm dev` from the repository root with the app config
 - `/@/dash/links` loads for a logged-in user, creates a link, deletes one owned link, and handles refresh/load-more without duplicate rows.
 - `/@/admin` rejects non-admin users and loads metrics for an admin user.
 
+## Homepage regression checks
+
+- Create two guest links. Delete the older one and verify that copy and QR still target the newer link. Delete the newer one and check that both actions are disabled and neither link appears in Recents.
+- At 375 × 667 and 390 × 844, check the footer links and switch between link tabs. Verify that both recent rows are reachable above the navigation without horizontal scrolling.
+- With Cloudflare's failing test site key, enter a Spotify URL and custom slug. Retry verification and check both fields retain their values and submission stays disabled. With a stalled challenge, check for recovery instructions after 15 seconds. Restore the passing test key and verify successful creation.
+
 ## Known gaps
 
 - The Vitest suite mostly mocks PocketBase and `fetch`, so it does not prove live PocketBase schema compatibility.

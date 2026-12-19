@@ -376,3 +376,22 @@
 		</section>
 	</div>
 </div>
+
+<style>
+	@media (max-height: 700px) {
+		.mobile-home-root {
+			padding-top: 0.5rem;
+			gap: 0.5rem;
+		}
+		.mobile-home-url-preview,
+		.mobile-home-main-box {
+			padding-block: 0.5rem;
+		}
+		.mobile-home-main-box-continue {
+			margin-block: 0.25rem;
+		}
+		.mobile-home-links-wrapper {
+			margin-top: 0;
+		}
+	}
+</style>
