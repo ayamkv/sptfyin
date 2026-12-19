@@ -1,3 +1,4 @@
+import { origin, shouldNoindex } from '$lib/seo';
 import PocketBase from 'pocketbase';
 import { dev } from '$app/environment';
 import {
@@ -24,6 +25,9 @@ export function shouldRefreshAuth(event) {
 
 /** @type {import('@sveltejs/kit').Handle} */
 export const handle = async ({ event, resolve }) => {
+	if (event.url.hostname === 'www.sptfy.in') {
+		return Response.redirect(origin + event.url.pathname + event.url.search, 308);
+	}
 	const pb = new PocketBase(pocketBaseURL);
 	const isRedirectRoute = event.route?.id === '/[slug]';
 
@@ -45,6 +49,10 @@ export const handle = async ({ event, resolve }) => {
 	event.locals.user = pb.authStore.model;
 
 	const response = await resolve(event);
+	// Let crawlers follow short-link redirects without indexing bot preview pages.
+	if (response.status === 200 && shouldNoindex(event.route.id)) {
+		response.headers.set('X-Robots-Tag', 'noindex');
+	}
 
 	if (!isRedirectRoute && pb.authStore.isValid && pb.authStore.model?.id) {
 		const guestSecret = getGuestSessionSecret(event.cookies);
