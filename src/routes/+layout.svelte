@@ -10,6 +10,9 @@
 	import { resolve } from '$app/paths';
 	import logo from '$lib/images/logo.svg';
 	import MaintenanceToast from '$lib/components/maintenance-toast.svelte';
+	import { navigating } from '$app/state';
+	import { onMount } from 'svelte';
+	import { enableTabNavigation } from '$lib/public-tabs';
 
 	/**
 	 * @typedef {Object} Props
@@ -21,6 +24,7 @@
 	let { data, children } = $props();
 	let user = $derived(data?.user || null);
 
+	onMount(enableTabNavigation);
 	const isCollapsed = true;
 	let currentPath = $derived(data.pathname);
 	let canonical = $derived(canonicalUrl(currentPath));
@@ -178,6 +182,14 @@
 
 <Tooltip.Provider>
 	<div class="fixed inset-0 flex flex-col bg-card md:flex-row">
+		{#if navigating.to}
+			<div
+				role="status"
+				class="nav-progress pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-primary"
+			>
+				<span class="sr-only">Loading page</span>
+			</div>
+		{/if}
 		<div
 			data-collapsed={isCollapsed}
 			class="group z-50 order-last flex w-full shrink-0 flex-col bg-card px-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 data-[collapsed=true]:py-0 data-[collapsed=true]:pb-[max(0.5rem,env(safe-area-inset-bottom))] data-[collapsed=true]:pt-1 md:order-first md:h-full md:w-24 md:px-0 md:pb-0 md:pt-0 md:data-[collapsed=true]:py-0"
@@ -205,6 +217,7 @@
 								<Button
 									{...props}
 									href={isExternal ? route.label : resolve(route.label)}
+									data-sveltekit-preload-code={route.section === 'actions' ? 'viewport' : undefined}
 									target={isExternal ? '_blank' : undefined}
 									rel={isExternal ? 'noopener noreferrer' : undefined}
 									variant={route.variant}
@@ -259,6 +272,7 @@
 			</nav>
 		</div>
 		<main
+			aria-busy={Boolean(navigating.to)}
 			class="flex min-h-0 min-w-0 flex-1 flex-col bg-card px-3 pb-1.5 pt-3 selection:bg-primary selection:text-background md:py-4 md:pl-0 md:pr-4"
 		>
 			<div
@@ -271,3 +285,23 @@
 		</main>
 	</div>
 </Tooltip.Provider>
+
+<style>
+	.nav-progress {
+		transform-origin: left;
+		animation: loading 1.3s ease-out both;
+	}
+	@keyframes loading {
+		from {
+			transform: scaleX(0.03);
+		}
+		to {
+			transform: scaleX(0.94);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.nav-progress {
+			animation: none;
+		}
+	}
+</style>

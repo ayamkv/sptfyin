@@ -1,6 +1,12 @@
 <script>
 	import { homeJsonLd } from '$lib/seo';
 	import { onMount } from 'svelte';
+	import {
+		fetchHomeLinks,
+		invalidatePublicTabs,
+		loadStats,
+		STATS_INTERVAL
+	} from '$lib/public-tabs';
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { toast } from 'svelte-sonner';
@@ -25,8 +31,8 @@
 	import HomeErrorDialog from '$lib/components/home/home-error-dialog.svelte';
 
 	const { data } = $props();
-	const getInitialHomeData = () => data?.homeData ?? null;
-	const getInitialHomeLoaded = () => Boolean(data?.homeDataLoaded);
+	const initialLists = () => data;
+	let listsChanged = false;
 
 	let visible = $state(false);
 	let customizeExpanded = $state(false);
@@ -46,14 +52,13 @@
 	});
 	let footerHeight = $state(0);
 	let cornerSize = $derived(footerHeight / 2);
-	let records = $state(getInitialHomeData()?.recent ?? []);
+	let records = $state(initialLists().recent ?? []);
 	let ownedLinks = $state([]);
-	let topRecords = $state(getInitialHomeData()?.top ?? []);
+	let topRecords = $state(initialLists().top ?? []);
 	let activeTab = $state('recent');
 	let loading = $state(false);
-	let recentLoading = $state(!getInitialHomeLoaded());
-	let topLoading = $state(!getInitialHomeLoaded());
-	let statsLoading = $state(!getInitialHomeLoaded());
+	let listsLoading = $state(Boolean(initialLists().pending || initialLists().hasError));
+	let statsLoading = $state(true);
 	let ownedLinksLoading = $state(false);
 	let deletingOwnedLinkId = $state('');
 	let pendingDeleteLink = $state(null);
@@ -126,8 +131,8 @@
 		inputText === null || inputText === '' || inputText === undefined
 	);
 
-	let totalLinkCreated = $state(getInitialHomeData()?.totalLinkCreated ?? null);
-	let totalClicks = $state(getInitialHomeData()?.totalClicks ?? null);
+	let totalLinkCreated = $state(null);
+	let totalClicks = $state(null);
 
 	function ensurePreGeneratedSlug() {
 		if (preGeneratedUrlId) return Promise.resolve(preGeneratedUrlId);
@@ -167,25 +172,14 @@
 		isError = true;
 	}
 
-	async function loadHomeData() {
-		recentLoading = true;
-		topLoading = true;
-		statsLoading = true;
+	async function refreshStats() {
 		try {
-			const response = await fetch('/api/home-data');
-			if (!response.ok) {
-				throw new Error(`Failed to fetch home data: ${response.status}`);
-			}
-			const homeData = await response.json();
-			topRecords = homeData.top || [];
-			records = homeData.recent || [];
-			totalLinkCreated = homeData.totalLinkCreated ?? null;
-			totalClicks = homeData.totalClicks ?? null;
+			const stats = await loadStats();
+			totalLinkCreated = stats.totalLinkCreated;
+			totalClicks = stats.totalClicks;
 		} catch (err) {
-			console.error(err);
+			console.warn('[Home] Could not refresh global counters', err);
 		} finally {
-			recentLoading = false;
-			topLoading = false;
 			statsLoading = false;
 		}
 	}
@@ -210,11 +204,20 @@
 	}
 
 	onMount(() => {
-		const tasks = [loadOwnedLinks()];
-		if (!getInitialHomeLoaded()) {
-			tasks.push(loadHomeData());
-		}
-		void Promise.all(tasks);
+		void loadOwnedLinks();
+		void refreshStats();
+		const pending = data.pending ?? (data.hasError ? fetchHomeLinks(fetch) : null);
+		pending?.then((result) => {
+			if (!listsChanged) {
+				records = result.recent;
+				topRecords = result.top;
+			}
+			listsLoading = false;
+		});
+		const timer = setInterval(() => {
+			if (!document.hidden) void refreshStats();
+		}, STATS_INTERVAL);
+		return () => clearInterval(timer);
 	});
 
 	onMount(() => {
@@ -572,6 +575,8 @@
 			customShortId = '';
 			resetSlugCheckState();
 			lastCreated = dataForm;
+			listsChanged = true;
+			invalidatePublicTabs();
 			await loadOwnedLinks();
 
 			const newRecord = {
@@ -581,7 +586,7 @@
 				subdomain: dataForm.subdomain
 			};
 			records = [newRecord, ...records].slice(0, 4);
-			totalLinkCreated = (totalLinkCreated || 0) + 1;
+			if (totalLinkCreated !== null) totalLinkCreated += 1;
 
 			toast.promise(promise, {
 				class: 'my-toast',
@@ -677,6 +682,8 @@
 				throw new Error(`Delete failed with status ${response.status}`);
 			}
 
+			listsChanged = true;
+			invalidatePublicTabs();
 			ownedLinks = ownedLinks.filter((item) => item.id !== link.id);
 			records = records.filter((item) => item.id_url !== link.id_url);
 			topRecords = topRecords.filter((item) => item.id_url !== link.id_url);
@@ -793,8 +800,8 @@
 		{topRecords}
 		{ownedLinks}
 		bind:activeTab
-		{recentLoading}
-		{topLoading}
+		recentLoading={listsLoading}
+		topLoading={listsLoading}
 		{ownedLinksLoading}
 		{requestDeleteOwnedLink}
 		{deletingOwnedLinkId}
@@ -855,8 +862,8 @@
 			{topRecords}
 			{ownedLinks}
 			bind:activeTab
-			{recentLoading}
-			{topLoading}
+			recentLoading={listsLoading}
+			topLoading={listsLoading}
 			{ownedLinksLoading}
 			{requestDeleteOwnedLink}
 			{deletingOwnedLinkId}
