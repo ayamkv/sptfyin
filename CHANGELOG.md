@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0](https://github.com/ayamkv/sptfyin/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+You can now put one link in your bio for all your playlists. Your public profile at `sptfy.in/u/yourname` gives listeners a place to browse your Spotify links.
+
+### Share your playlists
+
+Open **Public profile** beside your username in the dashboard to see what visitors will see. Use the share button on that page to send someone your profile.
+
+If you’ve already got a collection of playlists on Spotify, you can bring them over together. Choose **Import** in the dashboard, select the playlists you want and create a short link for each one. If a playlist is missing, choose **Paste links** and paste its Spotify URL.
+
+### See how your links are doing
+
+- Sort your dashboard links and scroll to load more. If you’re making a poster or flyer, you can grab a QR code for a link right there.
+- Add `/s` to the end of a short link to see its click history. Switch between **Detailed** and **Icon-only** to see more recent clicks at a glance.
+
+### A few everyday fixes
+
+- If verification takes longer than 15 seconds, you can retry without retyping your Spotify URL or custom ending.
+- When you delete a guest link, the preview clears so you can’t accidentally copy a dead link.
+- On smaller phones, recent links are easier to tap and sit above the navigation bar.
+
 ## [0.3.0](https://github.com/ayamkv/sptfyin/compare/v0.2.0...v0.3.0) (2026-12-12)
 
 
