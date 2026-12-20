@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.0](https://github.com/ayamkv/sptfyin/compare/v0.3.0...v0.4.0) (2026-12-20)
+
+
+### Features
+
+* add public profile pages (/u/[username]) ([#76](https://github.com/ayamkv/sptfyin/issues/76)) ([050bf1b](https://github.com/ayamkv/sptfyin/commit/050bf1bc678d2f8552a9fb96cca11f3e6dd51cc8))
+* add Spotify playlist link import and batch shortening ([#78](https://github.com/ayamkv/sptfyin/issues/78)) ([4bb62fb](https://github.com/ayamkv/sptfyin/commit/4bb62fbf979d416a601e7bbdbc4f5196cf810dd0))
+* enhance admin panel with user search, link moderation, health, and redesign UI ([#79](https://github.com/ayamkv/sptfyin/issues/79)) ([b24e736](https://github.com/ayamkv/sptfyin/commit/b24e736e07179bb1d9b72ff02b8d86e8d1a8b876))
+* polish user dashboard UI with redesign language, QR, sorting, and infinite scroll ([#80](https://github.com/ayamkv/sptfyin/issues/80)) ([736b452](https://github.com/ayamkv/sptfyin/commit/736b452b02bc150ab41448056ea8a7b4f600a40f))
+* Wave 3 & 4 — dashboard fixes, Spotify oEmbed, /[slug]/s analytics redesign & unified pages ([#90](https://github.com/ayamkv/sptfyin/issues/90)) ([d049b03](https://github.com/ayamkv/sptfyin/commit/d049b031ed86e04fea9a5adb33d69e5b3deaeed8))
+
+
+### Bug Fixes
+
+* clear deleted guest previews, improve mobile links and retry verification ([#98](https://github.com/ayamkv/sptfyin/issues/98)) ([b0f2811](https://github.com/ayamkv/sptfyin/commit/b0f28114417c5e12c3c5bf91f6c49af59555f0ba))
+* restore canonical URLs, publish a sitemap and control search indexing ([#101](https://github.com/ayamkv/sptfyin/issues/101)) ([43c1a51](https://github.com/ayamkv/sptfyin/commit/43c1a51db9b5ba081a98171bcb948324766a85a1))
+* shared app shell, desktop scroll unlock, mobile card overflow, and home polish ([#89](https://github.com/ayamkv/sptfyin/issues/89)) ([320a584](https://github.com/ayamkv/sptfyin/commit/320a584754c052e6d505dab64b3477b228725829))
+* stop repeating guest link transfers after sign-in ([#103](https://github.com/ayamkv/sptfyin/issues/103)) ([ac23244](https://github.com/ayamkv/sptfyin/commit/ac23244b561107baf636209c3e2668b42db0aaba))
+
+
+### Performance Improvements
+
+* open public tabs immediately and cache homepage statistics ([#102](https://github.com/ayamkv/sptfyin/issues/102)) ([3adaff9](https://github.com/ayamkv/sptfyin/commit/3adaff979ca0e5655b139b9bb52a04d493a8d8a9))
+
 ## [0.3.0](https://github.com/ayamkv/sptfyin/compare/v0.2.0...v0.3.0) (2026-12-12)
 
 
