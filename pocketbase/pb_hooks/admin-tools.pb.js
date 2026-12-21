@@ -354,3 +354,119 @@ routerAdd('GET', '/api/admin/health', (e) => {
 		statsCache: cacheStatus
 	});
 });
+
+// Ownership workspace endpoints. These are intentionally admin-only and use query params so
+// the PocketBase hook stays compatible with the existing proxy transport.
+function adminToolsIsAuthorized(e) {
+	if (e.hasSuperuserAuth()) return true;
+	if (!e.auth) return false;
+	const ids = String(process.env.ADMIN_USER_ID_ALLOWLIST || '')
+		.split(/[\n,;]/)
+		.map((v) => v.trim())
+		.filter(Boolean);
+	const emails = String(process.env.ADMIN_EMAIL_ALLOWLIST || '')
+		.split(/[\n,;]/)
+		.map((v) => v.trim().toLowerCase())
+		.filter(Boolean);
+	return ids.includes(e.auth.id) || emails.includes(e.auth.getString('email').trim().toLowerCase());
+}
+
+routerAdd('GET', '/api/admin/users/{id}/links', (e) => {
+	if (!adminToolsIsAuthorized(e)) return e.json(403, { message: 'Admin access required.' });
+	const userId = String(e.request.pathValue('id') || '').trim();
+	let user;
+	try {
+		user = $app.findRecordById('users', userId);
+	} catch {
+		return e.json(404, { message: 'User not found.' });
+	}
+	const rows = arrayOf(
+		new DynamicModel({
+			id: '',
+			id_url: '',
+			from: '',
+			subdomain: '',
+			utm_view: 0,
+			created: '',
+			updated: ''
+		})
+	);
+	$app
+		.db()
+		.newQuery(
+			'SELECT id, id_url, "from", COALESCE(NULLIF(TRIM(subdomain), \'\'), \'sptfy.in\') AS subdomain, COALESCE(utm_view, 0) AS utm_view, created, updated FROM random_short WHERE "user" = {:userId} ORDER BY created DESC'
+		)
+		.bind({ userId })
+		.all(rows);
+	const links = [];
+	for (let i = 0; i < rows.length; i++)
+		links.push({
+			id: rows[i].id,
+			id_url: rows[i].id_url,
+			from: rows[i].from,
+			subdomain: rows[i].subdomain,
+			utm_view: rows[i].utm_view,
+			created: rows[i].created,
+			updated: rows[i].updated
+		});
+	return e.json(200, {
+		user: {
+			id: user.id,
+			username: user.getString('username'),
+			name: user.getString('name'),
+			email: user.getString('email'),
+			created: user.created
+		},
+		links
+	});
+});
+
+routerAdd('POST', '/api/admin/users/{id}/transfer', (e) => {
+	if (!adminToolsIsAuthorized(e)) return e.json(403, { message: 'Admin access required.' });
+	const sourceUserId = String(e.request.pathValue('id') || '').trim();
+	const targetUserId = String(e.request.url.query().get('targetUserId') || '').trim();
+	if (!sourceUserId || !targetUserId || sourceUserId === targetUserId)
+		return e.json(400, { message: 'Choose a different target user.' });
+	try {
+		$app.findRecordById('users', sourceUserId);
+		$app.findRecordById('users', targetUserId);
+	} catch {
+		return e.json(404, { message: 'Source or target user not found.' });
+	}
+	const rows = arrayOf(new DynamicModel({ id: '' }));
+	const ids = String(e.request.url.query().get('linkIds') || '')
+		.split(',')
+		.map((v) => v.trim())
+		.filter(Boolean);
+	if (ids.length) {
+		$app
+			.db()
+			.newQuery(
+				'SELECT id FROM random_short WHERE "user" = {:sourceUserId} AND id IN (' +
+					ids.map((_, i) => '{:id' + i + '}').join(',') +
+					')'
+			)
+			.bind(
+				Object.fromEntries([['sourceUserId', sourceUserId], ...ids.map((id, i) => ['id' + i, id])])
+			)
+			.all(rows);
+	} else {
+		$app
+			.db()
+			.newQuery('SELECT id FROM random_short WHERE "user" = {:sourceUserId}')
+			.bind({ sourceUserId })
+			.all(rows);
+	}
+	let transferred = 0;
+	for (let i = 0; i < rows.length; i++) {
+		try {
+			const link = $app.findRecordById('random_short', rows[i].id);
+			link.set('user', targetUserId);
+			$app.save(link);
+			transferred++;
+		} catch (err) {
+			$app.logger().error('Admin transfer failed', 'linkId', rows[i].id, 'message', String(err));
+		}
+	}
+	return e.json(200, { transferred, sourceUserId, targetUserId });
+});

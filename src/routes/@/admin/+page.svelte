@@ -392,6 +392,13 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
+			<a
+				href="/@/admin/ownership"
+				class="rd-squircle inline-flex h-9 items-center gap-1.5 rounded-xl border border-rd-yellow/40 bg-rd-yellow/10 px-3.5 text-xs font-bold text-rd-on-accent no-underline transition hover:brightness-105"
+			>
+				<iconify-icon icon="lucide:key-round" width="14"></iconify-icon>
+				<span>ownership</span>
+			</a>
 			{#each TABS as tab (tab.id)}
 				<button
 					type="button"
