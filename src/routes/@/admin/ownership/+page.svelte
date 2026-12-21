@@ -56,6 +56,12 @@
 
 	async function transferLinks() {
 		if (!selected || !target || !links.length) return;
+		if (
+			!confirm(
+				`Transfer all ${links.length} links from ${selected.email || selected.username || selected.id} to ${target.email || target.username || target.id}?`
+			)
+		)
+			return;
 		transferring = true;
 		try {
 			const res = await fetch(
