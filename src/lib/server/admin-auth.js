@@ -12,9 +12,9 @@ function parseAllowlist(value, lowercase = false) {
 	);
 }
 
-export function getAdminAllowlist() {
-	const emails = parseAllowlist(env.ADMIN_EMAIL_ALLOWLIST, true);
-	const userIds = parseAllowlist(env.ADMIN_USER_ID_ALLOWLIST);
+export function getAdminAllowlist(runtimeEnv = env) {
+	const emails = parseAllowlist(runtimeEnv?.ADMIN_EMAIL_ALLOWLIST, true);
+	const userIds = parseAllowlist(runtimeEnv?.ADMIN_USER_ID_ALLOWLIST);
 
 	return {
 		emails,
@@ -40,7 +40,7 @@ export function isAdminAuthorized(locals) {
 		};
 	}
 
-	const { emails, userIds, hasEntries } = getAdminAllowlist();
+	const { emails, userIds, hasEntries } = getAdminAllowlist(locals?.runtimeEnv || env);
 	if (!hasEntries) {
 		return {
 			allowed: false,

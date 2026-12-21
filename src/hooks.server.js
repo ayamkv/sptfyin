@@ -47,6 +47,7 @@ export const handle = async ({ event, resolve }) => {
 
 	event.locals.pb = pb;
 	event.locals.user = pb.authStore.model;
+	event.locals.runtimeEnv = event.platform?.env;
 
 	const response = await resolve(event);
 	// Let crawlers follow short-link redirects without indexing bot preview pages.
