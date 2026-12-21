@@ -47,7 +47,15 @@ export const handle = async ({ event, resolve }) => {
 
 	event.locals.pb = pb;
 	event.locals.user = pb.authStore.model;
-	event.locals.runtimeEnv = event.platform?.env;
+	let runtimeEnv = event.platform?.env;
+	if (!runtimeEnv) {
+		try {
+			runtimeEnv = (await import('cloudflare:workers')).env;
+		} catch {
+			// Local Node/Vitest runs do not provide the Cloudflare runtime module.
+		}
+	}
+	event.locals.runtimeEnv = runtimeEnv;
 
 	const response = await resolve(event);
 	// Let crawlers follow short-link redirects without indexing bot preview pages.
