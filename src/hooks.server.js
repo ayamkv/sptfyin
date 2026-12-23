@@ -6,8 +6,7 @@ import {
 	getGuestSessionSecret,
 	transferGuestLinksToUser
 } from '$lib/server/guest-links';
-
-const pocketBaseURL = import.meta.env.VITE_POCKETBASE_URL;
+import { pocketBaseURL } from '$lib/pocketbase-url';
 
 export function shouldRefreshAuth(event) {
 	if (event.route?.id === '/[slug]') {

@@ -3,6 +3,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { MediaQuery, SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
+	import { pocketBaseURL } from '$lib/pocketbase-url';
 	import { Turnstile } from 'svelte-turnstile';
 	import { Plus, ExternalLink, Copy, Edit, Trash2, LogOut } from 'lucide-svelte';
 	import 'iconify-icon';
@@ -130,8 +131,6 @@
 	let deleteConfirmOpen = $state(false);
 	let deleteLoading = $state(false);
 	let itemToDelete = $state(null);
-
-	const pocketBaseURL = import.meta.env.VITE_POCKETBASE_URL;
 
 	const domainList = [
 		{ value: 'sptfy.in', label: 'sptfy.in' },

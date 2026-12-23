@@ -101,7 +101,8 @@ describe('GET /[slug]/s load', () => {
 		});
 		expect(context.analyticsGetList).toHaveBeenCalledWith(1, 10, {
 			filter: 'FILTER:author = {:recordId}:{"recordId":"url_1"}',
-			sort: '-created'
+			sort: '-created',
+			fields: 'id,utm_country,utm_userAgent,created'
 		});
 		expect(result.slug).toBe('stats-slug');
 		expect(result.subdomain).toBe('playlist');
@@ -161,7 +162,8 @@ describe('GET /[slug]/s load', () => {
 
 		expect(analyticsGetList).toHaveBeenNthCalledWith(1, 2, 10, {
 			filter: 'FILTER:author = {:recordId}:{"recordId":"url_1"}',
-			sort: '-created'
+			sort: '-created',
+			fields: 'id,utm_country,utm_userAgent,created'
 		});
 		expect(analyticsGetList).toHaveBeenNthCalledWith(2, 1, 50, {
 			filter: 'FILTER:author = {:recordId}:{"recordId":"url_1"}',

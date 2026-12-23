@@ -1,5 +1,6 @@
 import { dev } from '$app/environment';
 import { error } from '@sveltejs/kit';
+import { pocketBaseURL } from '$lib/pocketbase-url';
 
 // Local setup diagnostics (auth state + PocketBase connection). Never served in production.
 
@@ -32,7 +33,7 @@ export const load = async ({ locals, cookies }) => {
 	];
 
 	return {
-		pocketBaseUrl: import.meta.env.VITE_POCKETBASE_URL,
+		pocketBaseUrl: pocketBaseURL,
 		user: user
 			? {
 					id: user.id,

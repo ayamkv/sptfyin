@@ -13,6 +13,7 @@
 	import { navigating } from '$app/state';
 	import { onMount } from 'svelte';
 	import { enableTabNavigation } from '$lib/public-tabs';
+	import { pocketBaseURL } from '$lib/pocketbase-url';
 
 	/**
 	 * @typedef {Object} Props
@@ -122,7 +123,6 @@
 	]);
 
 	// Avatar (mirrors the dashboard header pattern, with a session-scoped cache)
-	const pocketBaseURL = import.meta.env.VITE_POCKETBASE_URL;
 	const spotifyAvatarCache = new SvelteMap();
 	let avatarUrl = $state('');
 	let avatarLoading = $state(false);

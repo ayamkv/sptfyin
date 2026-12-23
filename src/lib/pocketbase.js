@@ -1,8 +1,7 @@
 import PocketBase from 'pocketbase';
 import { customAlphabet } from 'nanoid';
 import { isReservedRootSlug } from '$lib/reserved-slugs';
-
-let pocketBaseURL = import.meta.env.VITE_POCKETBASE_URL;
+import { fetchPocketBase, pocketBaseURL } from '$lib/pocketbase-url';
 
 // Create a new PocketBase instance for each request
 function getPocketBaseInstance() {
@@ -42,7 +41,8 @@ export async function getRecentRecords(
 	fetcher = fetch,
 	skipTotal = false
 ) {
-	const res = await fetcher(
+	const res = await fetchPocketBase(
+		fetcher,
 		`${pocketBaseURL}/api/collections/viewList/records?sort=-created&fields=id_url,from,created,subdomain&perPage=${perPage}&page=${currentPage}${skipTotal ? '&skipTotal=1' : ''}`
 	);
 	if (!res.ok) throw new Error('Could not load public links');
@@ -58,7 +58,8 @@ export async function getTotalClicks(collection, perPage = 10, currentPage = 1) 
 
 // Get top links sorted by click count (utm_view)
 export async function getTopLinks(perPage = 10, currentPage = 1, fetcher = fetch) {
-	const res = await fetcher(
+	const res = await fetchPocketBase(
+		fetcher,
 		`${pocketBaseURL}/api/collections/viewList/records?sort=-utm_view&fields=id_url,from,created,subdomain,utm_view&perPage=${perPage}&page=${currentPage}&filter=(utm_view>0)&skipTotal=1`
 	);
 	if (!res.ok) throw new Error('Could not load public links');

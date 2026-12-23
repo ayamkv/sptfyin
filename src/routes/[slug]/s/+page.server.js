@@ -143,7 +143,8 @@ export const load = async ({ params, locals, url, fetch, setHeaders }) => {
 		const [analyticsPageData, oembedResult] = await Promise.all([
 			locals.pb.collection('analytics').getList(page, PER_PAGE, {
 				filter: authorFilter,
-				sort: '-created'
+				sort: '-created',
+				fields: 'id,utm_country,utm_userAgent,created'
 			}),
 			fetch && urlRecord.from
 				? fetchSpotifyOembed(urlRecord.from, fetch).catch(() => null)

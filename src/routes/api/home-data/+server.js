@@ -1,11 +1,12 @@
 import { error, json } from '@sveltejs/kit';
 import { getRecentRecords, getTopLinks } from '$lib/pocketbase';
+import { fetchPocketBase, pocketBaseURL } from '$lib/pocketbase-url';
 
-const pocketBaseURL = import.meta.env.VITE_POCKETBASE_URL;
 const STATS_TTL = 600;
 
 async function count(fetch, collection) {
-	const response = await fetch(
+	const response = await fetchPocketBase(
+		fetch,
 		`${pocketBaseURL}/api/collections/${collection}/records?perPage=1&page=1&fields=id`,
 		{ credentials: 'omit' }
 	);
