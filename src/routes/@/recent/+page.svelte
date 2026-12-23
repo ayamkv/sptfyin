@@ -11,7 +11,7 @@
 	const { data } = $props();
 	let records = $state(untrack(() => data.records ?? []));
 	let currentPage = $state(1);
-	let actualTotalPages = $state(untrack(() => data.totalPages ?? 1));
+	let actualTotalPages = $state(untrack(() => data.totalPages ?? (data.hasNext ? 2 : 1)));
 	let hasHiddenPages = $derived(actualTotalPages > MAX_LINK_PAGES);
 	let visibleTotalPages = $derived(hasHiddenPages ? NOTE_PAGE : actualTotalPages);
 	let hiddenPageCount = $derived(Math.max(0, actualTotalPages - MAX_LINK_PAGES));
@@ -42,6 +42,8 @@
 		}
 		records = result.records;
 		if (result.totalPages) actualTotalPages = result.totalPages;
+		else if (result.hasNext) actualTotalPages = Math.min(MAX_LINK_PAGES, page + 1);
+		else actualTotalPages = page;
 		currentPage = page;
 	}
 

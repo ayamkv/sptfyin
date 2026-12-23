@@ -13,9 +13,9 @@ describe.each([
 		expect(fetch).toHaveBeenCalledTimes(1);
 		const query = new URL(fetch.mock.calls[0][0], 'https://example.com').searchParams;
 		expect(query.get('sort')).toBe(sort);
-		expect(query.get('perPage')).toBe('10');
+		expect(query.get('perPage')).toBe(name === 'recent' ? '11' : '10');
 		expect(query.get('page')).toBe('1');
-		expect(query.get('skipTotal')).toBe(name === 'top' ? '1' : null);
+		expect(query.get('skipTotal')).toBe('1');
 		expect(data.records).toEqual(items);
 		expect(data.hasError).toBe(false);
 		if (name === 'recent') expect(data.totalPages).toBe(3);

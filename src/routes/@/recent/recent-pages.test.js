@@ -42,6 +42,7 @@ describe('Recent pagination', () => {
 		const query = new URL(fetch.mock.calls[0][0], 'https://example.com').searchParams;
 		expect(query.get('page')).toBe('2');
 		expect(query.get('skipTotal')).toBe('1');
+		expect(query.get('perPage')).toBe('11');
 		invalidatePublicTabs();
 		await recentPage(2, fetch).pending;
 		expect(fetch).toHaveBeenCalledTimes(2);
