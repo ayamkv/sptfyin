@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/ayamkv/sptfyin/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* add admin link ownership workspace ([22fe8f4](https://github.com/ayamkv/sptfyin/commit/22fe8f4f013489b6aace21554427602dab408545))
+
+
+### Bug Fixes
+
+* avoid counting recent links during load ([de338a5](https://github.com/ayamkv/sptfyin/commit/de338a5f4f192c12f114bba3c070a89c81cc9a55))
+* confirm admin link transfers ([743be8d](https://github.com/ayamkv/sptfyin/commit/743be8d95de1d0e422918c185c496c0f2393a74f))
+* load cloudflare runtime env bindings ([3d168d8](https://github.com/ayamkv/sptfyin/commit/3d168d8c3150978eb5f67392acf1d2f40e9e75c9))
+* read admin allowlist from cloudflare runtime ([30f356b](https://github.com/ayamkv/sptfyin/commit/30f356bce890408e1087ce927abfcfd0b756b697))
+* restore stats and public link backend access ([3142406](https://github.com/ayamkv/sptfyin/commit/31424063a48ba08df86f2eca3c7685ebd17aa267))
+
 ## [0.4.0](https://github.com/ayamkv/sptfyin/compare/v0.3.0...v0.4.0) (2026-12-20)
 
 You can now put one link in your bio for all your playlists. Your public profile at `sptfy.in/u/yourname` gives listeners a place to browse your Spotify links.
